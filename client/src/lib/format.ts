@@ -1,0 +1,44 @@
+// The API sends times in Nepal time, like "2026-01-06T18:00:00+05:45". These helpers read the
+// date and time straight from that text, so the phone's own timezone never changes what's shown.
+
+const NEPAL_OFFSET_MS = (5 * 60 + 45) * 60 * 1000;
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The next `count` dates in Nepal, starting today, as "YYYY-MM-DD". */
+export function upcomingDates(count: number, now = Date.now()) {
+  return Array.from({ length: count }, (_, i) =>
+    new Date(now + NEPAL_OFFSET_MS + i * 86_400_000).toISOString().slice(0, 10),
+  );
+}
+
+export function dateParts(isoDate: string) {
+  const date = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  return { weekday: DAYS[date.getUTCDay()], day: date.getUTCDate(), month: MONTHS[date.getUTCMonth()] };
+}
+
+export function formatDate(isoDate: string) {
+  const { weekday, day, month } = dateParts(isoDate);
+  return `${weekday}, ${day} ${month}`;
+}
+
+export const hourOf = (isoTime: string) => Number(isoTime.slice(11, 13));
+
+/** Accepts "18:00:00" or a full timestamp. */
+export function formatTime(value: string) {
+  const [hour, minute] = (value.includes('T') ? value.slice(11) : value).split(':');
+  const h = Number(hour);
+  return `${h % 12 || 12}:${minute} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export function formatRupees(paisa: number) {
+  const [whole, fraction] = (paisa / 100).toFixed(2).split('.');
+  // Nepali grouping: 1,50,000
+  const grouped = whole.replace(/(\d)(?=(\d\d)+\d$)/g, '$1,');
+  return `Rs ${grouped}${fraction === '00' ? '' : `.${fraction}`}`;
+}
+
+export function formatCountdown(ms: number) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

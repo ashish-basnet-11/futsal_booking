@@ -1,0 +1,40 @@
+name: futsal-booking
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      # Local development values only. Use real secrets when you deploy.
+      POSTGRES_USER: futsal
+      POSTGRES_PASSWORD: futsal_dev
+      POSTGRES_DB: futsal
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U futsal -d futsal"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # .NET SDK in a container, so .NET doesn't have to be installed on the machine.
+  # Host networking lets it reach Postgres on localhost:5434, like a local SDK would.
+  sdk:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    profiles: ["tools"]
+    network_mode: host
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    working_dir: /work
+    environment:
+      HOME: /work/.cache/home
+      NUGET_PACKAGES: /work/.cache/nuget
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    volumes:
+      - .:/work
+    command: sleep infinity
+
+volumes:
+  db-data:

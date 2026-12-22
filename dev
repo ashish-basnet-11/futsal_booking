@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs dotnet inside the SDK container: ./dev build, ./dev test, ./dev run --project src/Futsal.Api
+set -euo pipefail
+cd "$(dirname "$0")"
+export DEV_UID="$(id -u)" DEV_GID="$(id -g)"
+mkdir -p .cache/home .cache/nuget
+docker compose --profile tools up -d --wait db sdk >/dev/null 2>&1 || docker compose --profile tools up -d --wait db sdk
+tty=(-T); [ -t 0 ] && [ -t 1 ] && tty=()
+exec docker compose --profile tools exec "${tty[@]}" sdk dotnet "$@"
