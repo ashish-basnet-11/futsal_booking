@@ -7,26 +7,40 @@ Book futsal courts on web and Android.
 
 See [the project plan](docs/plan.md) for what's done and what's next.
 
-## Run the API
+## Run everything
 
-Only Docker is needed. `./dev` runs `dotnet` inside a container and starts Postgres (port 5434).
+Only Docker is needed:
 
-    ./dev run --project src/Futsal.Api     # http://localhost:5080
-    ./dev test
-    docker compose --profile tools down    # stop everything, keep the data
+    docker compose up          # Ctrl+C stops it
+    docker compose down        # remove the containers, keep the data
+
+Open http://localhost:8081. The API is on http://localhost:5080 and Postgres on port 5434. The first
+start takes a few minutes to download everything. Code changes to the API and the app show up by themselves.
 
 In development, the database is created and filled with sample data on startup. You can log in as
-`player.a@example.com` or `player.b@example.com`; their password is in
+`player.a@example.com`, `player.b@example.com` or `owner@example.com`; their password is in
 [DevSeed.cs](src/Futsal.Api/Data/DevSeed.cs).
 
-## Run the app
+If your Linux user ID isn't 1000, put `DEV_UID` and `DEV_GID` (from `id -u` and `id -g`) in a `.env` file.
 
-Needs Node 24 (`client/.node-version`). With the API running, in a second terminal:
+## Run the tests
+
+`./dev` runs `dotnet` inside a container, so .NET doesn't have to be installed:
+
+    ./dev test
+
+## Run the parts separately
+
+Useful for a phone, or for a debugger. Stop `docker compose up` first, because it uses the same ports.
+
+    ./dev run --project src/Futsal.Api     # the API
+
+The app needs Node 24 (`client/.node-version`). In a second terminal:
 
     cd client
     fnm use
     npm install
-    npm run web                            # http://localhost:8081
+    npm run web
 
 ### On an Android phone
 

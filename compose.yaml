@@ -18,6 +18,49 @@ services:
       timeout: 3s
       retries: 20
 
+  # Rebuilds and restarts by itself when the C# code changes.
+  api:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    working_dir: /work
+    command: dotnet watch --non-interactive --project src/Futsal.Api run --no-launch-profile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://0.0.0.0:5080
+      ConnectionStrings__Default: Host=db;Database=futsal;Username=futsal;Password=futsal_dev
+      # Build output stays in the container, so it can't clash with ./dev.
+      ArtifactsPath: /tmp/artifacts
+      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "1"
+      HOME: /tmp
+      NUGET_PACKAGES: /work/.cache/nuget
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    ports:
+      - "127.0.0.1:5080:5080"
+    volumes:
+      - .:/work
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The browser updates by itself when the app's code changes.
+  web:
+    image: node:24-slim
+    init: true
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npx expo start --port 8081"
+    environment:
+      HOME: /tmp
+      EXPO_NO_TELEMETRY: "1"
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./client:/app
+    depends_on:
+      - api
+
   # .NET SDK in a container, so .NET doesn't have to be installed on the machine.
   # Host networking lets it reach Postgres on localhost:5434, like a local SDK would.
   sdk:
