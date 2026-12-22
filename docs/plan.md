@@ -23,7 +23,7 @@ This app lets the whole team pay their own share before the booking is confirmed
   - [x] Player sign up, login and logout, on the API, web and Android code
   - [ ] Try login on a real Android phone
   - [x] Owners list a futsal, add courts and prices, and see each day's bookings
-- [ ] **4. Single payment** (next)
+- [ ] **4. Single payment** (after the design is finished)
 - [ ] **5. Split payment**
 - [ ] **6. Live lobby**
 - [ ] **7. "Need 2 more" players**
@@ -93,6 +93,16 @@ These are the best parts to explain in an interview.
 - Behind a proxy every user seems to have the same address. Set up forwarded headers, or the login
   limit will be shared by everyone.
 - Render's free API sleeps when idle, so show "Waking up the server" on a slow first load.
+
+## Design
+
+The day is drawn as a pitch: each mown stripe is an hour, from opening time at one goal line to
+closing time at the other. Worn stripes are taken, and the ball rolls to the hour you choose.
+
+- Everything else stays quiet. Orange is only for the main action and what is selected or held.
+- Colours and fonts live in `client/src/lib/theme.ts`, and all text goes through `components/txt.tsx`.
+- The font is Anek Latin (free licence, `client/assets/fonts/OFL.txt`): condensed for names, times
+  and prices, normal width for reading.
 
 ## Still to decide
 

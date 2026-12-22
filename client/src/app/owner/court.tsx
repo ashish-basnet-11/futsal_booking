@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { RequireLogin } from '@/components/require-login';
 import { TimeStepper } from '@/components/time-stepper';
-import { Button, Column, ErrorNote, Field, Loading, SecondaryButton } from '@/components/ui';
+import { Txt } from '@/components/txt';
+import { Button, ErrorNote, Field, Loading, Page, SecondaryButton } from '@/components/ui';
 import {
   WEEKDAYS,
   addCourt,
@@ -23,13 +24,12 @@ import { useLoad } from '@/lib/use-load';
 export default function CourtFormScreen() {
   const { id, venueId } = useLocalSearchParams<{ id?: string; venueId?: string }>();
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Column>
-        <RequireLogin reason="Log in to manage your courts.">
-          {(user) => <LoadCourt key={id ?? venueId} id={id} venueId={venueId} userId={user.id} />}
-        </RequireLogin>
-      </Column>
-    </ScrollView>
+    <Page narrow>
+      <Txt variant="display">{id ? 'Edit court' : 'Add a court'}</Txt>
+      <RequireLogin reason="Log in to manage your courts.">
+        {(user) => <LoadCourt key={id ?? venueId} id={id} venueId={venueId} userId={user.id} />}
+      </RequireLogin>
+    </Page>
   );
 }
 
@@ -90,15 +90,15 @@ function CourtForm({ venue, court }: { venue: OwnedVenue; court?: OwnedCourt }) 
 
   return (
     <View style={styles.form}>
-      <Text style={styles.muted}>{venue.name}</Text>
+      <Txt color={colors.muted}>{venue.name}</Txt>
       <Field label="Court name" value={name} onChangeText={setName} maxLength={100} />
       <Field label="Standard price for an hour (Rs)" value={price} onChangeText={setPrice} inputMode="numeric" maxLength={8} />
 
       <View style={styles.rulesIntro}>
-        <Text accessibilityRole="header" style={styles.heading}>Special prices</Text>
-        <Text style={styles.muted}>
+        <Txt variant="heading">Special prices</Txt>
+        <Txt color={colors.muted}>
           For evenings or Saturdays, for example. A price for one day wins over a price for every day.
-        </Text>
+        </Txt>
       </View>
 
       {rules.map((rule, i) => (
@@ -115,7 +115,7 @@ function CourtForm({ venue, court }: { venue: OwnedVenue; court?: OwnedCourt }) 
                   aria-pressed={active}
                   onPress={() => change(rule.key, { day })}
                   style={[styles.day, active && styles.dayActive]}>
-                  <Text style={[styles.dayText, active && styles.dayTextActive]}>{day?.slice(0, 3) ?? 'Every day'}</Text>
+                  <Txt variant="small" color={active ? colors.chalk : colors.ink}>{day?.slice(0, 3) ?? 'Every day'}</Txt>
                 </Pressable>
               );
             })}
@@ -151,38 +151,34 @@ function CourtForm({ venue, court }: { venue: OwnedVenue; court?: OwnedCourt }) 
 
       {error && <ErrorNote message={error} />}
       <Button label={saving ? 'Saving…' : court ? 'Save changes' : 'Add court'} busy={saving} onPress={save} />
-      {court && <Text style={styles.muted}>Bookings already made keep the price they were booked at.</Text>}
+      {court && <Txt color={colors.muted}>Bookings already made keep the price they were booked at.</Txt>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 16 },
-  muted: { color: colors.muted, fontSize: 15, lineHeight: 21 },
+  form: { gap: 20 },
   rulesIntro: { gap: 4, marginTop: 8 },
-  heading: { color: colors.text, fontSize: 18, fontWeight: '700' },
   rule: {
     gap: 14,
     padding: 14,
-    borderRadius: 14,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.card,
+    backgroundColor: colors.chalk,
   },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   day: {
     minHeight: 44,
     minWidth: 48,
     paddingHorizontal: 10,
-    borderRadius: 10,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayActive: { backgroundColor: colors.pitch, borderColor: colors.pitch },
-  dayText: { color: colors.text, fontSize: 14 },
-  dayTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  dayActive: { backgroundColor: colors.ink, borderColor: colors.ink },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   start: { alignItems: 'flex-start' },
 });

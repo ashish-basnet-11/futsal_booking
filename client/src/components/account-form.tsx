@@ -1,10 +1,11 @@
 import { Link, useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
+import { StyleSheet, type TextInput } from 'react-native';
 
-import { Button, Column, ErrorNote, Field } from '@/components/ui';
+import { Txt } from '@/components/txt';
+import { Button, ErrorNote, Field, Page } from '@/components/ui';
 import { useSession } from '@/lib/session';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 type Input = ComponentRef<typeof TextInput>;
 
@@ -44,60 +45,56 @@ export function AccountForm({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Column>
-        <View style={styles.form}>
-          {creating && (
-            <Field
-              label="Name"
-              value={name}
-              onChangeText={setName}
-              autoComplete="name"
-              maxLength={100}
-              submitBehavior="submit"
-              onSubmitEditing={() => next(email, emailInput)}
-            />
-          )}
-          <Field
-            ref={emailInput}
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            inputMode="email"
-            submitBehavior="submit"
-            onSubmitEditing={() => next(password, passwordInput)}
-          />
-          <Field
-            ref={passwordInput}
-            label={creating ? 'Password (at least 8 characters)' : 'Password'}
-            value={password}
-            onChangeText={setPassword}
-            autoComplete={creating ? 'new-password' : 'current-password'}
-            autoCapitalize="none"
-            secureTextEntry
-            maxLength={128}
-            onSubmitEditing={submit}
-          />
-          {error && <ErrorNote message={error} />}
-          <Button
-            label={busy ? (creating ? 'Creating account…' : 'Logging in…') : creating ? 'Create account' : 'Log in'}
-            busy={busy}
-            onPress={submit}
-          />
-          {/* `replace`, so going back skips past the other form. */}
-          <Link href={creating ? '/login' : '/register'} replace style={styles.link}>
-            <Text>{creating ? 'Already have an account? Log in' : 'New here? Create an account'}</Text>
-          </Link>
-        </View>
-      </Column>
-    </ScrollView>
+    <Page narrow>
+      <Txt variant="display">{creating ? 'Create an account' : 'Log in'}</Txt>
+      {creating && (
+        <Field
+          label="Name"
+          value={name}
+          onChangeText={setName}
+          autoComplete="name"
+          maxLength={100}
+          submitBehavior="submit"
+          onSubmitEditing={() => next(email, emailInput)}
+        />
+      )}
+      <Field
+        ref={emailInput}
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+        inputMode="email"
+        submitBehavior="submit"
+        onSubmitEditing={() => next(password, passwordInput)}
+      />
+      <Field
+        ref={passwordInput}
+        label={creating ? 'Password (at least 8 characters)' : 'Password'}
+        value={password}
+        onChangeText={setPassword}
+        autoComplete={creating ? 'new-password' : 'current-password'}
+        autoCapitalize="none"
+        secureTextEntry
+        maxLength={128}
+        onSubmitEditing={submit}
+      />
+      {error && <ErrorNote message={error} />}
+      <Button
+        label={busy ? (creating ? 'Creating account…' : 'Logging in…') : creating ? 'Create account' : 'Log in'}
+        busy={busy}
+        onPress={submit}
+      />
+      {/* `replace`, so going back skips past the other form. */}
+      <Link href={creating ? '/login' : '/register'} replace style={styles.link}>
+        {creating ? 'Already have an account? Log in' : 'New here? Create an account'}
+      </Link>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 16 },
-  link: { color: colors.pitch, fontSize: 16, fontWeight: '600', paddingVertical: 12, textAlign: 'center' },
+  link: { color: colors.turf, fontFamily: fonts.strong, fontSize: 17, paddingVertical: 12 },
 });

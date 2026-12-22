@@ -22,13 +22,17 @@ export function formatDate(isoDate: string) {
   return `${weekday}, ${day} ${month}`;
 }
 
-export const hourOf = (isoTime: string) => Number(isoTime.slice(11, 13));
-
-/** Accepts "18:00:00" or a full timestamp. */
+/** "6 PM" or "6:30 PM". Accepts "18:00:00" or a full timestamp. */
 export function formatTime(value: string) {
   const [hour, minute] = (value.includes('T') ? value.slice(11) : value).split(':');
   const h = Number(hour);
-  return `${h % 12 || 12}:${minute} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${h % 12 || 12}${minute === '00' ? '' : `:${minute}`} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "6 to 7 PM", or "11 AM to 12 PM" when it crosses noon. */
+export function formatTimeRange(from: string, to: string) {
+  const [start, end] = [formatTime(from), formatTime(to)];
+  return `${start.slice(-2) === end.slice(-2) ? start.slice(0, -3) : start} to ${end}`;
 }
 
 export function formatRupees(paisa: number) {

@@ -1,49 +1,41 @@
-import { Link, Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text } from 'react-native';
 
-import { SessionProvider, useSession } from '@/lib/session';
+import { SessionProvider } from '@/lib/session';
 import { colors } from '@/lib/theme';
 
-// Opening a link straight to a court still gives a back button to the venue list.
-export const unstable_settings = { anchor: 'index' };
-
-function AccountLink() {
-  const { user, loading, error } = useSession();
-  if (loading) return null;
-  const loggedOut = !user && !error;
-  return (
-    <Link href={loggedOut ? '/login' : '/bookings'} style={styles.link}>
-      <Text>{loggedOut ? 'Log in' : 'My bookings'}</Text>
-    </Link>
-  );
-}
+// Opening a link straight to a court still gives a back button to the list of courts.
+export const unstable_settings = { anchor: '(tabs)' };
 
 export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    'AnekLatin-Regular': require('../../assets/fonts/AnekLatin-Regular.ttf'),
+    'AnekLatin-SemiBold': require('../../assets/fonts/AnekLatin-SemiBold.ttf'),
+    'AnekLatinCondensed-ExtraBold': require('../../assets/fonts/AnekLatinCondensed-ExtraBold.ttf'),
+  });
+  if (!loaded && !error) return null;
+
   return (
     <SessionProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      {/* Each screen shows its own large title, so the header only holds the back button. */}
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.pitch },
-          headerTintColor: '#FFFFFF',
+          headerTitle: '',
+          headerStyle: { backgroundColor: colors.page },
+          headerTintColor: colors.ink,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.page },
         }}>
-        <Stack.Screen name="index" options={{ title: 'Futsal Booking', headerRight: AccountLink }} />
-        <Stack.Screen name="court/[id]" options={{ title: 'Book a slot', headerRight: AccountLink }} />
-        <Stack.Screen name="bookings" options={{ title: 'My bookings' }} />
-        <Stack.Screen name="owner/index" options={{ title: 'My futsal' }} />
+        <Stack.Screen name="(tabs)" options={{ title: 'Futsal Booking', headerShown: false }} />
+        <Stack.Screen name="court/[id]" options={{ title: 'Book a court' }} />
         <Stack.Screen name="owner/venue" options={{ title: 'Futsal details' }} />
         <Stack.Screen name="owner/court" options={{ title: 'Court and prices' }} />
-        <Stack.Screen name="owner/schedule/[id]" options={{ title: 'Schedule' }} />
+        <Stack.Screen name="owner/schedule/[id]" options={{ title: 'Bookings by day' }} />
         <Stack.Screen name="login" options={{ title: 'Log in' }} />
-        <Stack.Screen name="register" options={{ title: 'Create account' }} />
+        <Stack.Screen name="register" options={{ title: 'Create an account' }} />
       </Stack>
     </SessionProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  link: { color: colors.ball, fontSize: 16, fontWeight: '600', paddingHorizontal: 16, paddingVertical: 12 },
-});

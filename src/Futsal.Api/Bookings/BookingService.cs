@@ -10,6 +10,8 @@ public record BookingResult(Booking? Booking, BookingError? Error);
 
 public record SlotView(DateTimeOffset StartsAt, DateTimeOffset EndsAt, int PricePaisa, bool Available);
 
+public record CourtDay(Guid CourtId, List<SlotView> Slots);
+
 public class BookingService(AppDbContext db, TimeProvider clock)
 {
     public static readonly TimeSpan HoldLength = TimeSpan.FromMinutes(10);
@@ -25,26 +27,35 @@ public class BookingService(AppDbContext db, TimeProvider clock)
     public async Task<List<SlotView>?> GetSlotsAsync(Guid courtId, DateOnly date, CancellationToken ct)
     {
         var court = await LoadCourtAsync(courtId, ct);
-        if (court is null) return null;
+        return court is null ? null : (await SlotsForAsync([court], date, ct))[0].Slots;
+    }
 
-        var slots = SlotPlanner.SlotsFor(court, date);
-        if (slots.Count == 0) return [];
+    /// <summary>Every court's slots on a date, so the app can show them together with a single request.</summary>
+    public async Task<List<CourtDay>> GetAllSlotsAsync(DateOnly date, CancellationToken ct)
+    {
+        var courts = await db.Courts.AsNoTracking().Include(c => c.Venue).Include(c => c.PricingRules).ToListAsync(ct);
+        return await SlotsForAsync(courts, date, ct);
+    }
 
+    private async Task<List<CourtDay>> SlotsForAsync(List<Court> courts, DateOnly date, CancellationToken ct)
+    {
         var now = clock.GetUtcNow();
-        var from = slots[0].StartsAt.ToUniversalTime();
-        var to = slots[^1].EndsAt.ToUniversalTime();
+        var from = NepalTime.At(date, TimeOnly.MinValue).ToUniversalTime();
+        var to = NepalTime.At(date.AddDays(1), TimeOnly.MinValue).ToUniversalTime();
+        var courtIds = courts.Select(c => c.Id).ToList();
 
         // An expired hold no longer blocks a slot, even before its row is marked Expired.
-        var taken = await db.Bookings
-            .Where(b => b.CourtId == courtId && b.StartsAt < to && b.EndsAt > from)
+        var bookings = await db.Bookings
+            .Where(b => courtIds.Contains(b.CourtId) && b.StartsAt < to && b.EndsAt > from)
             .Where(b => b.Status == BookingStatus.Confirmed ||
                         (b.Status == BookingStatus.Held && b.HoldExpiresAt > now))
-            .Select(b => new { b.StartsAt, b.EndsAt })
+            .Select(b => new { b.CourtId, b.StartsAt, b.EndsAt })
             .ToListAsync(ct);
+        var taken = bookings.ToLookup(b => b.CourtId);
 
-        return slots.Select(s => new SlotView(
+        return courts.Select(court => new CourtDay(court.Id, SlotPlanner.SlotsFor(court, date).Select(s => new SlotView(
             s.StartsAt, s.EndsAt, s.PricePaisa,
-            Available: s.StartsAt > now && !taken.Any(t => t.StartsAt < s.EndsAt && t.EndsAt > s.StartsAt))).ToList();
+            Available: s.StartsAt > now && !taken[court.Id].Any(t => t.StartsAt < s.EndsAt && t.EndsAt > s.StartsAt))).ToList())).ToList();
     }
 
     /// <summary>Holds a slot for a player while they pay.</summary>

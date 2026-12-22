@@ -1,29 +1,30 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { DateStrip } from '@/components/date-strip';
 import { RequireLogin } from '@/components/require-login';
-import { Column, ErrorNote, Loading } from '@/components/ui';
-import { getSchedule, type User } from '@/lib/api';
-import { formatDate, formatRupees, formatTime, upcomingDates } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { Status } from '@/components/status';
+import { Txt } from '@/components/txt';
+import { ErrorNote, Loading, Page } from '@/components/ui';
+import { getSchedule, type CourtSchedule, type User } from '@/lib/api';
+import { formatDate, formatRupees, formatTimeRange, upcomingDates } from '@/lib/format';
+import { colors, useWide } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
 export default function ScheduleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <ScrollView>
-      <Column>
-        <RequireLogin reason="Log in to see your futsal's bookings.">
-          {(user) => <Schedule key={`${user.id}|${id}`} venueId={id} user={user} />}
-        </RequireLogin>
-      </Column>
-    </ScrollView>
+    <Page>
+      <RequireLogin reason="Log in to see your futsal's bookings.">
+        {(user) => <Schedule key={`${user.id}|${id}`} venueId={id} user={user} />}
+      </RequireLogin>
+    </Page>
   );
 }
 
 function Schedule({ venueId, user }: { venueId: string; user: User }) {
+  const wide = useWide();
   const [dates] = useState(() => upcomingDates(31));
   const [date, setDate] = useState(dates[0]);
   const { data: courts, error, reload } = useLoad(`schedule|${user.id}|${venueId}|${date}`, (signal) =>
@@ -32,63 +33,64 @@ function Schedule({ venueId, user }: { venueId: string; user: User }) {
 
   return (
     <>
+      <View>
+        <Txt variant="display">{date === dates[0] ? 'Today' : formatDate(date)}</Txt>
+        <Txt color={colors.muted}>{courts ? daySummary(courts) : ' '}</Txt>
+      </View>
       <DateStrip dates={dates} selected={date} onSelect={setDate} />
-      <Text accessibilityRole="header" style={styles.title}>{formatDate(date)}</Text>
       {error ? (
         <ErrorNote message={error} onRetry={reload} />
       ) : !courts ? (
         <Loading />
       ) : courts.length === 0 ? (
-        <Text style={styles.muted}>Add a court to start taking bookings.</Text>
+        <Txt>Add a court to start taking bookings.</Txt>
       ) : (
-        courts.map((court) => (
-          <View key={court.id} style={styles.card}>
-            <Text accessibilityRole="header" style={styles.court}>{court.name}</Text>
-            {court.bookings.length === 0 && <Text style={[styles.muted, styles.none]}>No bookings</Text>}
-            {court.bookings.map((booking) => (
-              <View key={booking.id} style={styles.booking}>
-                <View style={styles.bookingText}>
-                  <Text style={styles.time}>
-                    {formatTime(booking.startsAt)} to {formatTime(booking.endsAt)}
-                  </Text>
-                  <Text style={styles.muted}>
-                    {booking.playerName}, {formatRupees(booking.pricePaisa)}
-                  </Text>
+        <View style={[styles.courts, wide && styles.courtsWide]}>
+          {courts.map((court) => (
+            <View key={court.id} style={wide && styles.half}>
+              <Txt variant="heading">{court.name}</Txt>
+              {court.bookings.length === 0 && <Txt color={colors.muted}>No bookings</Txt>}
+              {court.bookings.map((booking) => (
+                <View key={booking.id} style={styles.booking}>
+                  <View style={styles.bookingText}>
+                    <Txt variant="figure">{formatTimeRange(booking.startsAt, booking.endsAt)}</Txt>
+                    <Txt>{booking.playerName}</Txt>
+                    <Txt color={colors.muted}>{formatRupees(booking.pricePaisa)}</Txt>
+                  </View>
+                  {booking.status === 'Confirmed' ? (
+                    <Status kind="confirmed">Confirmed</Status>
+                  ) : (
+                    <Status kind="held">Not paid yet</Status>
+                  )}
                 </View>
-                <Text style={[styles.status, booking.status === 'Confirmed' && styles.confirmed]}>
-                  {booking.status === 'Confirmed' ? 'Confirmed' : 'Not paid yet'}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ))
+              ))}
+            </View>
+          ))}
+        </View>
       )}
     </>
   );
 }
 
+/** Only confirmed bookings count as income, because a hold can still run out. */
+function daySummary(courts: CourtSchedule[]) {
+  const confirmed = courts.flatMap((c) => c.bookings).filter((b) => b.status === 'Confirmed');
+  if (confirmed.length === 0) return 'No confirmed bookings';
+  const total = confirmed.reduce((sum, b) => sum + b.pricePaisa, 0);
+  return `${confirmed.length} confirmed ${confirmed.length === 1 ? 'booking' : 'bookings'}, ${formatRupees(total)}`;
+}
+
 const styles = StyleSheet.create({
-  title: { color: colors.text, fontSize: 24, fontWeight: '800' },
-  muted: { color: colors.muted, fontSize: 15 },
-  card: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  court: { color: colors.text, fontSize: 17, fontWeight: '700', padding: 16 },
-  none: { paddingHorizontal: 16, paddingBottom: 16 },
+  courts: { gap: 28 },
+  courtsWide: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 32 },
+  half: { width: '48%' },
   booking: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
-  bookingText: { flex: 1, gap: 2 },
-  time: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  status: { color: colors.muted, fontSize: 14, fontWeight: '600' },
-  confirmed: {
-    backgroundColor: colors.ball,
-    color: colors.pitchDark,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
+  bookingText: { flex: 1 },
 });

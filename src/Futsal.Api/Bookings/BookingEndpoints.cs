@@ -32,13 +32,15 @@ public static class BookingEndpoints
 
         app.MapGet("/courts/{courtId:guid}/slots", async (Guid courtId, DateOnly date, BookingService bookings, CancellationToken ct) =>
         {
-            if (!bookings.IsBookableDate(date))
-                return Results.Problem($"Choose a date from today up to {BookingService.MaxDaysAhead} days ahead.", statusCode: 400);
+            if (!bookings.IsBookableDate(date)) return DateOutOfRange();
 
             return await bookings.GetSlotsAsync(courtId, date, ct) is { } slots
                 ? Results.Ok(slots)
                 : Results.Problem("Court not found.", statusCode: 404);
         });
+
+        app.MapGet("/slots", async (DateOnly date, BookingService bookings, CancellationToken ct) =>
+            bookings.IsBookableDate(date) ? Results.Ok(await bookings.GetAllSlotsAsync(date, ct)) : DateOutOfRange());
 
         // Who is booking always comes from the login, never from the request itself.
         app.MapPost("/bookings", async (
@@ -68,4 +70,7 @@ public static class BookingEndpoints
             return mine.Select(b => BookingView.From(b, clock.GetUtcNow()));
         }).RequireAuthorization();
     }
+
+    private static IResult DateOutOfRange() =>
+        Results.Problem($"Choose a date from today up to {BookingService.MaxDaysAhead} days ahead.", statusCode: 400);
 }

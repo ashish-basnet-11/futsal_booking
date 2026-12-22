@@ -116,6 +116,24 @@ public class BookingTests() : ApiTest(NepalTime.At(Monday, new TimeOnly(10, 0)))
         Assert.Equal(HttpStatusCode.BadRequest, (await Http.GetAsync($"/courts/{DevSeed.CourtAId}/slots?date=9999-12-31")).StatusCode);
     }
 
+    [Fact]
+    public async Task All_courts_are_listed_together_with_their_own_free_slots()
+    {
+        var a = await LoggedIn(PlayerA);
+        await Book(a, Tuesday, 18);
+        await Book(a, Tuesday, 6, DevSeed.CourtBId); // still Monday in UTC
+
+        var courts = (await Http.GetFromJsonAsync<List<JsonElement>>("/slots?date=2026-01-06"))!;
+        List<int> Taken(Guid court) => courts.Single(c => c.GetProperty("courtId").GetGuid() == court)
+            .GetProperty("slots").EnumerateArray().Where(s => !s.GetProperty("available").GetBoolean())
+            .Select(s => s.GetProperty("startsAt").GetDateTimeOffset().Hour).ToList();
+
+        Assert.Equal(2, courts.Count);
+        Assert.Equal([18], Taken(DevSeed.CourtAId));
+        Assert.Equal([6], Taken(DevSeed.CourtBId));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Http.GetAsync("/slots?date=2026-01-04")).StatusCode);
+    }
+
     [Theory]
     [InlineData("http://localhost:8081", true)]
     [InlineData("https://somewhere-else.example", false)]

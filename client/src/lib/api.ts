@@ -11,6 +11,7 @@ export type Venue = {
   courts: Court[];
 };
 export type Slot = { startsAt: string; endsAt: string; pricePaisa: number; available: boolean };
+export type CourtDay = { courtId: string; slots: Slot[] };
 export type Booking = {
   id: string;
   courtId: string;
@@ -116,6 +117,9 @@ export const getVenues = (signal?: AbortSignal) => request<Venue[]>('/venues', {
 
 export const getSlots = (courtId: string, date: string, signal?: AbortSignal) =>
   request<Slot[]>(`/courts/${encodeURIComponent(courtId)}/slots?date=${date}`, { signal });
+
+export const getAllSlots = (date: string, signal?: AbortSignal) =>
+  request<CourtDay[]>(`/slots?date=${date}`, { signal });
 
 export const getMyBookings = (signal?: AbortSignal) => request<Booking[]>('/bookings/mine', { signal });
 

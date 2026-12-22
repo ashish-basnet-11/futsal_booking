@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { RequireLogin } from '@/components/require-login';
 import { TimeStepper } from '@/components/time-stepper';
-import { Button, Column, ErrorNote, Field, Loading } from '@/components/ui';
+import { Txt } from '@/components/txt';
+import { Button, ErrorNote, Field, Loading, Page } from '@/components/ui';
 import { addVenue, getOwnedVenues, updateVenue, type OwnedVenue } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/use-load';
@@ -13,13 +14,12 @@ import { useLoad } from '@/lib/use-load';
 export default function VenueScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Column>
-        <RequireLogin reason="Log in to list your futsal.">
-          {(user) => (id ? <EditVenue key={id} id={id} userId={user.id} /> : <VenueForm />)}
-        </RequireLogin>
-      </Column>
-    </ScrollView>
+    <Page narrow>
+      <Txt variant="display">{id ? 'Edit futsal' : 'List your futsal'}</Txt>
+      <RequireLogin reason="Log in to list your futsal.">
+        {(user) => (id ? <EditVenue key={id} id={id} userId={user.id} /> : <VenueForm />)}
+      </RequireLogin>
+    </Page>
   );
 }
 
@@ -75,6 +75,6 @@ function VenueForm({ venue }: { venue?: OwnedVenue }) {
 }
 
 const styles = StyleSheet.create({
-  form: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 16 },
+  form: { gap: 20 },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

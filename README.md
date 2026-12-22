@@ -59,6 +59,7 @@ If the API is somewhere else, set `EXPO_PUBLIC_API_URL` before starting the app.
 |---|---|---|
 | GET | `/venues` | Venues and their courts |
 | GET | `/courts/{id}/slots?date=2026-01-31` | Slots with price and availability |
+| GET | `/slots?date=2026-01-31` | The same for every court at once |
 | POST | `/auth/register` | Create an account and log in |
 | POST | `/auth/login` | Log in |
 | POST | `/auth/logout` | End this login |

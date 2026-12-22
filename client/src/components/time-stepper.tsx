@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Txt } from '@/components/txt';
 import { formatTime } from '@/lib/format';
 import { colors } from '@/lib/theme';
 
@@ -16,10 +17,10 @@ export function TimeStepper(props: { label: string; value: string; onChange: (ti
   const step = (sign: 1 | -1) => props.onChange(toTime(Math.min(LAST, Math.max(0, minutes + sign * STEP))));
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{props.label}</Text>
+      <Txt variant="strong">{props.label}</Txt>
       <View style={styles.row}>
         <StepButton sign="−" label={`${props.label}: earlier`} disabled={minutes <= 0} onPress={() => step(-1)} />
-        <Text aria-live="polite" style={styles.time}>{formatTime(props.value)}</Text>
+        <Txt variant="figure" aria-live="polite">{formatTime(props.value)}</Txt>
         <StepButton sign="+" label={`${props.label}: later`} disabled={minutes >= LAST} onPress={() => step(1)} />
       </View>
     </View>
@@ -35,25 +36,22 @@ function StepButton(props: { sign: string; label: string; disabled: boolean; onP
       disabled={props.disabled}
       onPress={props.onPress}
       style={({ pressed }) => [styles.step, (pressed || props.disabled) && styles.dimmed]}>
-      <Text style={styles.sign}>{props.sign}</Text>
+      <Txt variant="title" color={colors.turf}>{props.sign}</Txt>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: 6, flexGrow: 1, flexBasis: 150 },
-  label: { color: colors.text, fontSize: 15, fontWeight: '600' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 10,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.muted,
-    backgroundColor: colors.card,
+    backgroundColor: colors.chalk,
   },
   step: { width: 44, height: 46, alignItems: 'center', justifyContent: 'center' },
-  sign: { color: colors.pitch, fontSize: 24, fontWeight: '700' },
   dimmed: { opacity: 0.35 },
-  time: { color: colors.text, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

@@ -1,104 +1,100 @@
-import type { ComponentProps, ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { colors } from '@/lib/theme';
+import { Txt } from '@/components/txt';
+import { colors, fonts, useWide } from '@/lib/theme';
 
-/** Keeps content readable on wide screens and full width on phones. */
-export function Column({ children }: { children: ReactNode }) {
-  return <View style={styles.column}>{children}</View>;
-}
-
-export function Button({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
+/** A scrolling screen. Narrow keeps forms readable; otherwise content may use two columns on wide screens. */
+export function Page({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
+  const wide = useWide();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
-      onPress={onPress}
-      style={({ pressed }) => [styles.button, (pressed || busy) && styles.dimmed]}>
-      <Text style={styles.buttonText}>{label}</Text>
-    </Pressable>
+    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <View style={[styles.column, wide && styles.columnWide, narrow && styles.narrow]}>{children}</View>
+    </ScrollView>
   );
 }
 
-export function SecondaryButton({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
+type ButtonProps = { label: string; onPress: () => void; busy?: boolean };
+
+export const Button = (props: ButtonProps) => <BaseButton {...props} />;
+export const SecondaryButton = (props: ButtonProps) => <BaseButton {...props} secondary />;
+
+function BaseButton({ label, onPress, busy, secondary }: ButtonProps & { secondary?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ busy, disabled: busy }}
       disabled={busy}
       onPress={onPress}
-      style={({ pressed }) => [styles.secondary, (pressed || busy) && styles.dimmed]}>
-      <Text style={styles.secondaryText}>{label}</Text>
+      style={({ pressed }) => [styles.button, secondary && styles.secondary, (pressed || busy) && styles.dimmed]}>
+      <Txt variant="strong">{label}</Txt>
     </Pressable>
   );
 }
 
 export function Field({ label, ...input }: { label: string } & ComponentProps<typeof TextInput>) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} style={styles.input} {...input} />
+      <Txt variant="strong">{label}</Txt>
+      <TextInput
+        accessibilityLabel={label}
+        style={[styles.input, focused && styles.inputFocused]}
+        {...input}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+      />
     </View>
   );
 }
 
 export function Loading() {
-  return <ActivityIndicator accessibilityLabel="Loading" color={colors.pitch} size="large" style={styles.loading} />;
+  return <ActivityIndicator accessibilityLabel="Loading" color={colors.turf} size="large" style={styles.loading} />;
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <View accessibilityRole="alert" style={styles.error}>
-      <Text style={styles.errorText}>{message}</Text>
-      {onRetry && <Button label="Try again" onPress={onRetry} />}
+      <Txt color={colors.danger}>{message}</Txt>
+      {onRetry && <SecondaryButton label="Try again" onPress={onRetry} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  column: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: 16, gap: 16 },
+  column: { width: '100%', maxWidth: 1080, alignSelf: 'center', padding: 16, paddingBottom: 40, gap: 20 },
+  columnWide: { paddingHorizontal: 32, paddingTop: 32, gap: 28 },
+  narrow: { maxWidth: 520 },
   button: {
-    minHeight: 48,
+    minHeight: 50,
     paddingHorizontal: 20,
-    borderRadius: 10,
-    backgroundColor: colors.ball,
+    borderRadius: 6,
+    backgroundColor: colors.bib,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { color: colors.pitchDark, fontSize: 16, fontWeight: '700' },
   secondary: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  field: { gap: 6 },
-  label: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  input: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.muted,
-    backgroundColor: colors.card,
-    color: colors.text,
-    fontSize: 16,
+    minHeight: 46,
+    paddingHorizontal: 16,
+    borderWidth: 1.5,
+    borderColor: colors.ink,
+    backgroundColor: 'transparent',
   },
   dimmed: { opacity: 0.6 },
+  field: { gap: 6 },
+  input: {
+    minHeight: 50,
+    // The border grows by 1 on focus, and the padding gives it back so the text doesn't move.
+    paddingHorizontal: 14,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.muted,
+    backgroundColor: colors.chalk,
+    color: colors.ink,
+    fontFamily: fonts.body,
+    fontSize: 17,
+  },
+  inputFocused: { borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 13 },
   loading: { marginVertical: 48 },
-  error: { backgroundColor: colors.dangerPage, borderRadius: 10, padding: 16, gap: 12, alignItems: 'flex-start' },
-  errorText: { color: colors.danger, fontSize: 16, lineHeight: 22 },
+  error: { backgroundColor: colors.dangerPage, borderRadius: 6, padding: 16, gap: 12, alignItems: 'flex-start' },
 });

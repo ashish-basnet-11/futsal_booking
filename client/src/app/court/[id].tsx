@@ -1,36 +1,37 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DateStrip } from '@/components/date-strip';
-import { Button, Column, ErrorNote, Loading } from '@/components/ui';
+import { Pitch } from '@/components/pitch';
+import { Txt } from '@/components/txt';
+import { Button, ErrorNote, Loading } from '@/components/ui';
 import { ApiError, getSlots, getVenues, holdSlot, type Slot } from '@/lib/api';
-import { formatDate, formatRupees, formatTime, hourOf, upcomingDates } from '@/lib/format';
+import { formatDate, formatRupees, formatTimeRange, upcomingDates } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { colors } from '@/lib/theme';
+import { colors, useWide } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
-const PERIODS = [
-  { name: 'Morning', from: 0, to: 12 },
-  { name: 'Afternoon', from: 12, to: 17 },
-  { name: 'Evening', from: 17, to: 24 },
-];
-
 export default function CourtScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; date?: string }>();
+  const { id } = params;
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   const { user } = useSession();
 
   const [dates] = useState(() => upcomingDates(31)); // today plus the API's 30-day limit
-  const [date, setDate] = useState(dates[0]);
+  const [date, setDate] = useState(() => dates.find((d) => d === params.date) ?? dates[0]);
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
   const [holdError, setHoldError] = useState<string | null>(null);
 
   const venues = useLoad('venues', getVenues);
-  const slots = useLoad(`${id}|${date}`, (signal) => getSlots(id, date, signal));
+  // Hours that have already started are left out, since nobody can book them.
+  const slots = useLoad(`${id}|${date}`, async (signal) =>
+    (await getSlots(id, date, signal)).filter((s) => Date.parse(s.startsAt) > Date.now()),
+  );
 
   const venue = venues.data?.find((v) => v.courts.some((c) => c.id === id));
   const court = venue?.courts.find((c) => c.id === id);
@@ -50,7 +51,7 @@ export default function CourtScreen() {
     try {
       await holdSlot(id, slot.startsAt);
       setSelectedStart(null);
-      router.push('/bookings');
+      router.dismissTo('/bookings');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return router.push('/login');
       setHoldError((error as Error).message);
@@ -61,127 +62,88 @@ export default function CourtScreen() {
     }
   }
 
+  const choice = (
+    <>
+      {holdError && <ErrorNote message={holdError} />}
+      {selected && (
+        <View style={[styles.choice, wide && styles.choiceWide]}>
+          <View style={styles.choiceText}>
+            <Txt variant="title">{formatTimeRange(selected.startsAt, selected.endsAt)}</Txt>
+            <Txt color={colors.muted}>
+              {formatDate(selected.startsAt)}, {formatRupees(selected.pricePaisa)}
+            </Txt>
+          </View>
+          <Button
+            label={holding ? 'Holding…' : user ? 'Hold court' : 'Log in to hold'}
+            busy={holding}
+            onPress={() => hold(selected)}
+          />
+          {wide && <Txt color={colors.muted}>We keep it for you for 10 minutes.</Txt>}
+        </View>
+      )}
+    </>
+  );
+
+  const pitch = slots.error ? (
+    <ErrorNote message={slots.error} onRetry={slots.reload} />
+  ) : !slots.data ? (
+    <Loading />
+  ) : slots.data.length === 0 ? (
+    <Txt>No hours left {date === dates[0] ? 'today' : `on ${formatDate(date)}`}. Try another day.</Txt>
+  ) : (
+    <>
+      {!slots.data.some((s) => s.available) && <Txt>Every hour is taken on {formatDate(date)}. Try another day.</Txt>}
+      <Pitch
+        slots={slots.data}
+        selected={selected}
+        disabled={holding}
+        onSelect={(slot) => {
+          setSelectedStart(slot.startsAt);
+          setHoldError(null);
+        }}
+      />
+    </>
+  );
+
   return (
     <View style={styles.screen}>
       <ScrollView>
-        <Column>
-          {venue && court && (
-            <View>
-              <Text accessibilityRole="header" style={styles.title}>{court.name}</Text>
-              <Text style={styles.muted}>{venue.name}, {venue.address}</Text>
-            </View>
-          )}
-
-          <DateStrip dates={dates} selected={date} onSelect={chooseDate} />
-
-          {slots.error ? (
-            <ErrorNote message={slots.error} onRetry={slots.reload} />
-          ) : !slots.data ? (
-            <Loading />
-          ) : !slots.data.some((s) => s.available) ? (
-            <Text style={styles.muted}>No free slots on {formatDate(date)}. Try another day.</Text>
-          ) : (
-            PERIODS.map((period) => {
-              const inPeriod = slots.data!.filter(
-                (s) => hourOf(s.startsAt) >= period.from && hourOf(s.startsAt) < period.to,
-              );
-              if (inPeriod.length === 0) return null;
-              return (
-                <View key={period.name} style={styles.period}>
-                  <Text accessibilityRole="header" style={styles.periodName}>{period.name}</Text>
-                  <View style={styles.grid}>
-                    {inPeriod.map((slot) => (
-                      <SlotButton
-                        key={slot.startsAt}
-                        slot={slot}
-                        selected={slot === selected}
-                        disabled={holding}
-                        onPress={() => {
-                          setSelectedStart(slot.startsAt);
-                          setHoldError(null);
-                        }}
-                      />
-                    ))}
-                  </View>
-                </View>
-              );
-            })
-          )}
-        </Column>
-      </ScrollView>
-
-      {holdError && (
-        <View style={{ paddingBottom: insets.bottom }}>
-          <Column>
-            <ErrorNote message={holdError} />
-          </Column>
-        </View>
-      )}
-
-      {selected && (
-        <View style={[styles.bar, { paddingBottom: 12 + insets.bottom }]}>
-          <View style={styles.barInner}>
-            <View style={styles.barText}>
-              <Text style={styles.barTime}>
-                {formatTime(selected.startsAt)} to {formatTime(selected.endsAt)}
-              </Text>
-              <Text style={styles.barDetail}>
-                {formatDate(selected.startsAt)}, {formatRupees(selected.pricePaisa)}
-              </Text>
-            </View>
-            <Button label={holding ? 'Holding…' : user ? 'Hold slot' : 'Log in to hold'} busy={holding} onPress={() => hold(selected)} />
+        <View style={[styles.page, wide && styles.pageWide]}>
+          <View style={[styles.about, wide && styles.aboutWide]}>
+            {venue && court && (
+              <View>
+                <Txt variant="display">{court.name}</Txt>
+                <Txt color={colors.muted}>{venue.name}, {venue.address}</Txt>
+              </View>
+            )}
+            <DateStrip dates={dates} selected={date} onSelect={chooseDate} />
+            {wide && (selected || holdError ? choice : <Txt>Choose an hour on the pitch.</Txt>)}
           </View>
+          <View style={[styles.pitch, wide && styles.pitchWide]}>{pitch}</View>
         </View>
+      </ScrollView>
+      {!wide && (selected || holdError) && (
+        <View style={[styles.bar, { paddingBottom: 12 + insets.bottom }]}>{choice}</View>
       )}
     </View>
   );
 }
 
-function SlotButton(props: { slot: Slot; selected: boolean; disabled: boolean; onPress: () => void }) {
-  const { slot, selected } = props;
-  const time = formatTime(slot.startsAt);
-  const detail = slot.available ? formatRupees(slot.pricePaisa) : 'Unavailable';
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${time}, ${detail}`}
-      accessibilityState={{ selected, disabled: !slot.available }}
-      aria-pressed={selected}
-      disabled={!slot.available || props.disabled}
-      onPress={props.onPress}
-      style={[styles.slot, !slot.available && styles.slotTaken, selected && styles.slotSelected]}>
-      <Text style={[styles.slotTime, !slot.available && styles.takenText]}>{time}</Text>
-      <Text style={[styles.slotPrice, selected && styles.slotPriceSelected]}>{detail}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  title: { color: colors.text, fontSize: 28, fontWeight: '800' },
-  muted: { color: colors.muted, fontSize: 15 },
-  period: { gap: 8 },
-  periodName: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  slot: {
-    width: 106,
-    minHeight: 60,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
+  page: { width: '100%', maxWidth: 1080, alignSelf: 'center', padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20 },
+  pageWide: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 32, gap: 48 },
+  about: { gap: 20 },
+  aboutWide: {
+    flex: 1,
+    minWidth: 0,
+    // Keeps the hold button in view while the pitch scrolls. Browsers only, and React Native has no type for it.
+    ...Platform.select({ web: { position: 'sticky' as 'relative', top: 16 } }),
   },
-  slotTaken: { backgroundColor: 'transparent', borderStyle: 'dashed' },
-  slotSelected: { backgroundColor: colors.ball, borderColor: colors.pitch },
-  slotTime: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  takenText: { color: colors.muted, fontWeight: '400', textDecorationLine: 'line-through' },
-  slotPrice: { color: colors.muted, fontSize: 13 },
-  slotPriceSelected: { color: colors.pitchDark },
-  bar: { backgroundColor: colors.pitch, paddingHorizontal: 16, paddingTop: 12 },
-  barInner: { width: '100%', maxWidth: 688, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12 },
-  barText: { flex: 1 },
-  barTime: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  barDetail: { color: '#D5E5DC', fontSize: 14 },
+  pitch: { gap: 16 },
+  pitchWide: { width: 440 },
+  bar: { backgroundColor: colors.chalk, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 16, paddingTop: 12 },
+  choice: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  choiceWide: { flexDirection: 'column', alignItems: 'flex-start', gap: 16 },
+  choiceText: { flexGrow: 1 },
 });
