@@ -38,6 +38,12 @@ export function formatRupees(paisa: number) {
   return `Rs ${grouped}${fraction === '00' ? '' : `.${fraction}`}`;
 }
 
+/** Reads a whole-rupee price like "1500" or "1,500". Returns null if it isn't one. */
+export function parseRupees(text: string) {
+  const digits = text.replace(/[,\s]/g, '');
+  return /^\d{1,6}$/.test(digits) ? Number(digits) * 100 : null;
+}
+
 export function formatCountdown(ms: number) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

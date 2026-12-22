@@ -1,8 +1,9 @@
-import { useRouter } from 'expo-router';
+import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Column, ErrorNote, Loading } from '@/components/ui';
+import { RequireLogin } from '@/components/require-login';
+import { Column, ErrorNote, Loading, SecondaryButton } from '@/components/ui';
 import { getMyBookings, type Booking, type User } from '@/lib/api';
 import { formatCountdown, formatDate, formatRupees, formatTime } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -10,24 +11,12 @@ import { colors } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
 export default function BookingsScreen() {
-  const { user, loading, error, retry } = useSession();
-  const router = useRouter();
-
   return (
     <ScrollView>
       <Column>
-        {loading ? (
-          <Loading />
-        ) : error ? (
-          <ErrorNote message={error} onRetry={retry} />
-        ) : user ? (
-          <MyBookings key={user.id} user={user} />
-        ) : (
-          <View style={styles.signedOut}>
-            <Text style={styles.detail}>Log in to see the slots you have booked.</Text>
-            <Button label="Log in" onPress={() => router.push('/login')} />
-          </View>
-        )}
+        <RequireLogin reason="Log in to see the slots you have booked.">
+          {(user) => <MyBookings key={user.id} user={user} />}
+        </RequireLogin>
       </Column>
     </ScrollView>
   );
@@ -57,9 +46,7 @@ function MyBookings({ user }: { user: User }) {
           <Text style={styles.name}>{user.name}</Text>
           <Text style={styles.muted}>{user.email}</Text>
         </View>
-        <Pressable accessibilityRole="button" disabled={leaving} onPress={leave} style={styles.logout}>
-          <Text style={styles.logoutText}>{leaving ? 'Logging out…' : 'Log out'}</Text>
-        </Pressable>
+        <SecondaryButton label={leaving ? 'Logging out…' : 'Log out'} busy={leaving} onPress={leave} />
       </View>
       {logoutError && <ErrorNote message={logoutError} />}
 
@@ -72,6 +59,10 @@ function MyBookings({ user }: { user: User }) {
       ) : (
         bookings.map((booking) => <BookingCard key={booking.id} booking={booking} />)
       )}
+
+      <Link href="/owner" style={styles.ownerLink}>
+        <Text>{user.role === 'Owner' ? 'Manage my futsal' : 'Own a futsal? List it here'}</Text>
+      </Link>
     </>
   );
 }
@@ -112,20 +103,10 @@ function BookingCard({ booking }: { booking: Booking }) {
 }
 
 const styles = StyleSheet.create({
-  signedOut: { gap: 16, alignItems: 'flex-start' },
+  ownerLink: { color: colors.pitch, fontSize: 16, fontWeight: '700', paddingVertical: 12 },
   account: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   accountText: { flex: 1, gap: 2 },
   name: { color: colors.text, fontSize: 20, fontWeight: '800' },
-  logout: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-  },
-  logoutText: { color: colors.text, fontSize: 15, fontWeight: '600' },
   muted: { color: colors.muted, fontSize: 15 },
   card: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 4 },
   cardActive: { borderColor: colors.pitch, borderWidth: 2 },

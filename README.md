@@ -51,6 +51,14 @@ If the API is somewhere else, set `EXPO_PUBLIC_API_URL` before starting the app.
 | GET | `/auth/me` | Who is logged in |
 | POST | `/bookings` | Hold a slot for 10 minutes: `{ "courtId": "...", "startsAt": "..." }` (login needed) |
 | GET | `/bookings/mine` | Your bookings (login needed) |
+| GET, POST | `/owner/venues` | Your futsals, or list a new one |
+| PUT | `/owner/venues/{id}` | Change its name, address or hours |
+| POST | `/owner/venues/{id}/courts` | Add a court with its prices |
+| PUT | `/owner/courts/{id}` | Change a court and its prices |
+| GET | `/owner/venues/{id}/schedule?date=2026-01-31` | Who has booked that day |
+
+Any account can list a futsal, which makes it an owner account. Owners only reach their own futsals:
+anyone else's answers "not found".
 
 ## How login works
 

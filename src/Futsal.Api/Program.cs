@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Futsal.Api.Auth;
 using Futsal.Api.Bookings;
 using Futsal.Api.Data;
+using Futsal.Api.Owners;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,7 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapAuthEndpoints();
 app.MapBookingEndpoints();
+app.MapOwnerEndpoints();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

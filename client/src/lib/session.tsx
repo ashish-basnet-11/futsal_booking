@@ -10,6 +10,8 @@ type Session = {
   /** Set when we couldn't find out whether the user is logged in, for example while offline. */
   error: string | null;
   retry: () => void;
+  /** Asks the server for the user's details again, after something about them changed. */
+  refresh: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -63,6 +65,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setLoading(true);
         void restore();
       },
+      refresh: restore,
       login: async (email, password) => start(await api.login(email, password)),
       register: async (name, email, password) => start(await api.register(name, email, password)),
       logout: async () => {

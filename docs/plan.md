@@ -22,8 +22,8 @@ This app lets the whole team pay their own share before the booking is confirmed
 - [ ] **3. Accounts**
   - [x] Player sign up, login and logout, on the API, web and Android code
   - [ ] Try login on a real Android phone
-  - [ ] Owner accounts and owner screens (next)
-- [ ] **4. Single payment**
+  - [x] Owners list a futsal, add courts and prices, and see each day's bookings
+- [ ] **4. Single payment** (next)
 - [ ] **5. Split payment**
 - [ ] **6. Live lobby**
 - [ ] **7. "Need 2 more" players**
@@ -36,7 +36,11 @@ Each step works on its own, so there is always something to show.
 ### 3. Accounts
 - Done: players sign up and log in. Web keeps the session in an httpOnly cookie, Android keeps its
   token in SecureStore. The `X-User-Id` header and the Player A/B switch are gone.
-- Next: owner accounts. Owners can add courts, opening hours and prices, and see the day's schedule.
+- Done: any account can list a futsal, which makes it an owner. Owners manage courts, hours and
+  prices, and see the day's bookings.
+- Later: owners block slots for phone and walk-in bookings, and close a court or a day. Without this,
+  a slot sold over the phone still looks free online.
+- Later: opening past midnight. Closing time can be 11:30 PM at the latest for now.
 - Later: forgotten passwords and confirming email addresses. Both need an email service.
 - **Done when:** nobody can book, or see bookings, as someone else.
 
@@ -92,6 +96,7 @@ These are the best parts to explain in an interview.
 
 ## Still to decide
 
+- Who checks that a listed futsal is real? Anyone can list one now, which must change before real money.
 - Which gateway comes first, Khalti or eSewa?
 - Do their sandboxes support refunds? If not, use in-app credit.
 - How long does a team get to pay? The current 10-minute hold is probably too short for 10 people.

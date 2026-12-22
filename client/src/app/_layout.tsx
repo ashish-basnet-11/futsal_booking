@@ -33,6 +33,10 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ title: 'Futsal Booking', headerRight: AccountLink }} />
         <Stack.Screen name="court/[id]" options={{ title: 'Book a slot', headerRight: AccountLink }} />
         <Stack.Screen name="bookings" options={{ title: 'My bookings' }} />
+        <Stack.Screen name="owner/index" options={{ title: 'My futsal' }} />
+        <Stack.Screen name="owner/venue" options={{ title: 'Futsal details' }} />
+        <Stack.Screen name="owner/court" options={{ title: 'Court and prices' }} />
+        <Stack.Screen name="owner/schedule/[id]" options={{ title: 'Schedule' }} />
         <Stack.Screen name="login" options={{ title: 'Log in' }} />
         <Stack.Screen name="register" options={{ title: 'Create account' }} />
       </Stack>

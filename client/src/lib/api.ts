@@ -26,6 +26,24 @@ export type Booking = {
 export type User = { id: string; name: string; email: string; role: 'Player' | 'Owner' };
 export type Login = { user: User; token: string | null };
 
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+/** A price that replaces the standard one at certain times. A null day means every day. */
+export type PricingRule = { day: Weekday | null; startsAt: string; endsAt: string; pricePaisa: number };
+export type VenueDetails = { name: string; address: string; opensAt: string; closesAt: string };
+export type CourtDetails = { name: string; basePricePaisa: number; pricingRules: PricingRule[] };
+export type OwnedCourt = CourtDetails & { id: string };
+export type OwnedVenue = VenueDetails & { id: string; courts: OwnedCourt[] };
+export type ScheduledBooking = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  status: 'Held' | 'Confirmed';
+  pricePaisa: number;
+  playerName: string;
+};
+export type CourtSchedule = { id: string; name: string; bookings: ScheduledBooking[] };
+
 function findApiUrl() {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
   // On a phone, "localhost" is the phone itself. In development the API runs on the
@@ -103,3 +121,23 @@ export const getMyBookings = (signal?: AbortSignal) => request<Booking[]>('/book
 
 export const holdSlot = (courtId: string, startsAt: string) =>
   request<Booking>('/bookings', { method: 'POST', body: JSON.stringify({ courtId, startsAt }) });
+
+export const getOwnedVenues = (signal?: AbortSignal) => request<OwnedVenue[]>('/owner/venues', { signal });
+
+export const addVenue = (venue: VenueDetails) =>
+  request<{ id: string }>('/owner/venues', { method: 'POST', body: JSON.stringify(venue) });
+
+export const updateVenue = (id: string, venue: VenueDetails) =>
+  request<void>(`/owner/venues/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(venue) });
+
+export const addCourt = (venueId: string, court: CourtDetails) =>
+  request<{ id: string }>(`/owner/venues/${encodeURIComponent(venueId)}/courts`, {
+    method: 'POST',
+    body: JSON.stringify(court),
+  });
+
+export const updateCourt = (id: string, court: CourtDetails) =>
+  request<void>(`/owner/courts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(court) });
+
+export const getSchedule = (venueId: string, date: string, signal?: AbortSignal) =>
+  request<CourtSchedule[]>(`/owner/venues/${encodeURIComponent(venueId)}/schedule?date=${date}`, { signal });

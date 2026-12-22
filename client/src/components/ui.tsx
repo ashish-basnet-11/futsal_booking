@@ -28,6 +28,19 @@ export function Button({ label, onPress, busy }: { label: string; onPress: () =>
   );
 }
 
+export function SecondaryButton({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [styles.secondary, (pressed || busy) && styles.dimmed]}>
+      <Text style={styles.secondaryText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function Field({ label, ...input }: { label: string } & ComponentProps<typeof TextInput>) {
   return (
     <View style={styles.field}>
@@ -61,6 +74,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { color: colors.pitchDark, fontSize: 16, fontWeight: '700' },
+  secondary: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryText: { color: colors.text, fontSize: 15, fontWeight: '600' },
   field: { gap: 6 },
   label: { color: colors.text, fontSize: 15, fontWeight: '600' },
   input: {

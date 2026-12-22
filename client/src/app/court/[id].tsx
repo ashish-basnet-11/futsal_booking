@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DateStrip } from '@/components/date-strip';
 import { Button, Column, ErrorNote, Loading } from '@/components/ui';
 import { ApiError, getSlots, getVenues, holdSlot, type Slot } from '@/lib/api';
-import { dateParts, formatDate, formatRupees, formatTime, hourOf, upcomingDates } from '@/lib/format';
+import { formatDate, formatRupees, formatTime, hourOf, upcomingDates } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
@@ -71,26 +72,7 @@ export default function CourtScreen() {
             </View>
           )}
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dates}>
-            {dates.map((d, i) => {
-              const { weekday, day, month } = dateParts(d);
-              const active = d === date;
-              return (
-                <Pressable
-                  key={d}
-                  accessibilityRole="button"
-                  accessibilityLabel={formatDate(d)}
-                  accessibilityState={{ selected: active }}
-                  aria-pressed={active}
-                  onPress={() => chooseDate(d)}
-                  style={[styles.date, active && styles.dateActive]}>
-                  <Text style={[styles.dateSmall, active && styles.onPitch]}>{i === 0 ? 'Today' : weekday}</Text>
-                  <Text style={[styles.dateDay, active && styles.onPitch]}>{day}</Text>
-                  <Text style={[styles.dateSmall, active && styles.onPitch]}>{month}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <DateStrip dates={dates} selected={date} onSelect={chooseDate} />
 
           {slots.error ? (
             <ErrorNote message={slots.error} onRetry={slots.reload} />
@@ -178,20 +160,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   title: { color: colors.text, fontSize: 28, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 15 },
-  dates: { gap: 8 },
-  date: {
-    width: 60,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-  },
-  dateActive: { backgroundColor: colors.pitch, borderColor: colors.pitch },
-  dateSmall: { color: colors.muted, fontSize: 13 },
-  dateDay: { color: colors.text, fontSize: 20, fontWeight: '800' },
-  onPitch: { color: '#FFFFFF' },
   period: { gap: 8 },
   periodName: { color: colors.text, fontSize: 17, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
