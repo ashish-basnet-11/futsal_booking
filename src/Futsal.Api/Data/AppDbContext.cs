@@ -5,6 +5,7 @@ namespace Futsal.Api.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<Court> Courts => Set<Court>();
     public DbSet<PricingRule> PricingRules => Set<PricingRule>();
@@ -27,6 +28,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         model.HasPostgresExtension("btree_gist");
 
         model.Entity<User>().HasIndex(u => u.Email).IsUnique();
+
+        model.Entity<Session>().HasIndex(s => s.TokenHash).IsUnique();
 
         model.Entity<Venue>(e =>
         {

@@ -1,5 +1,12 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ComponentProps, ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { colors } from '@/lib/theme';
 
@@ -18,6 +25,15 @@ export function Button({ label, onPress, busy }: { label: string; onPress: () =>
       style={({ pressed }) => [styles.button, (pressed || busy) && styles.dimmed]}>
       <Text style={styles.buttonText}>{label}</Text>
     </Pressable>
+  );
+}
+
+export function Field({ label, ...input }: { label: string } & ComponentProps<typeof TextInput>) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput accessibilityLabel={label} style={styles.input} {...input} />
+    </View>
   );
 }
 
@@ -45,6 +61,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { color: colors.pitchDark, fontSize: 16, fontWeight: '700' },
+  field: { gap: 6 },
+  label: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  input: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.muted,
+    backgroundColor: colors.card,
+    color: colors.text,
+    fontSize: 16,
+  },
   dimmed: { opacity: 0.6 },
   loading: { marginVertical: 48 },
   error: { backgroundColor: colors.dangerPage, borderRadius: 10, padding: 16, gap: 12, alignItems: 'flex-start' },

@@ -1,0 +1,106 @@
+# Project plan
+
+Last updated: 22 December 2026
+
+## The idea
+
+Today one person pays for the futsal court, then chases everyone else for their share.
+This app lets the whole team pay their own share before the booking is confirmed.
+
+1. A player holds a slot and gets a link to share on WhatsApp or Messenger.
+2. Each player opens the link and pays their share with eSewa or Khalti.
+3. Everyone watches the lobby fill up live: "7 of 10 paid, 12 minutes left".
+4. If everyone pays in time, the booking is confirmed. If not, the slot is released and
+   those who paid get their money back.
+5. If the team is short, they can open the lobby to nearby players: "need 2 more".
+
+## Progress
+
+- [x] **1. Booking API:** venues, slots, prices, 10-minute holds, no double booking
+- [x] **2. App screens:** courts, slots and my bookings, in one codebase for web and Android
+  - [ ] Try it on a real Android phone
+- [ ] **3. Accounts**
+  - [x] Player sign up, login and logout, on the API, web and Android code
+  - [ ] Try login on a real Android phone
+  - [ ] Owner accounts and owner screens (next)
+- [ ] **4. Single payment**
+- [ ] **5. Split payment**
+- [ ] **6. Live lobby**
+- [ ] **7. "Need 2 more" players**
+- [ ] **8. Release:** deploy the web app, then build an Android APK
+
+Each step works on its own, so there is always something to show.
+
+## The steps
+
+### 3. Accounts
+- Done: players sign up and log in. Web keeps the session in an httpOnly cookie, Android keeps its
+  token in SecureStore. The `X-User-Id` header and the Player A/B switch are gone.
+- Next: owner accounts. Owners can add courts, opening hours and prices, and see the day's schedule.
+- Later: forgotten passwords and confirming email addresses. Both need an email service.
+- **Done when:** nobody can book, or see bookings, as someone else.
+
+### 4. Single payment
+- One person pays the full price. Start with one gateway in sandbox mode, on web first.
+- The server confirms every payment with the gateway. It never trusts the success page alone.
+- **Done when:** a paid hold becomes a confirmed booking, and the same payment confirmed twice
+  counts only once.
+
+### 5. Split payment
+- Add match lobbies, a share for each player, and a double-entry ledger.
+- Shares must add up to the exact price. Rs 1,000 split 3 ways leaves paisa to assign.
+- **Done when:** tests cover every case in the table below.
+
+### 6. Live lobby
+- SignalR sends updates to everyone in the lobby. The database stays the source of truth.
+- **Done when:** two phones show the same lobby changing live, and catch up after losing connection.
+
+### 7. "Need 2 more" players
+- The host can open the empty places to other players.
+- **Done when:** a stranger can find, join and pay for a place, and a full lobby can't be joined.
+
+## The hard problems
+
+These are the best parts to explain in an interview.
+
+| Problem | Approach | Shows |
+|---|---|---|
+| Two people book one slot at once | Postgres exclusion constraint (done) | Concurrency |
+| Two people pay for the last place at once | Reserve the place before payment starts | Concurrency |
+| The gateway confirms one payment twice | Unique transaction ID, safe to repeat | Idempotency |
+| Time runs out while someone is paying | Check with the gateway, then confirm or refund | Partial failure |
+| Tracking every rupee | Double-entry ledger, entries never edited | Financial correctness |
+| Updates on every phone | SignalR | Real-time systems |
+
+## Decisions made
+
+- **.NET, PostgreSQL and Expo:** .NET for the job market in Nepal, Postgres because it can block
+  overlapping bookings itself, Expo for one web and Android codebase.
+- **No blockchain here:** a court has one trusted owner, so a normal database fits better.
+- **Money is stored in whole paisa**, and times in UTC but shown in Nepal time.
+- **iOS is skipped for now**, because distributing there needs a paid Apple developer account.
+
+## Deploying for free
+
+- Web app on Vercel, API on Render, database on Neon (Render's free databases expire after 30 days).
+- Send the web app's API calls through its own address (a Vercel rewrite). The login cookie doesn't
+  work reliably when the app and API are on unrelated addresses.
+- Vercel rewrites may not carry SignalR's live connection, so check this before step 6.
+- Behind a proxy every user seems to have the same address. Set up forwarded headers, or the login
+  limit will be shared by everyone.
+- Render's free API sleeps when idle, so show "Waking up the server" on a slow first load.
+
+## Still to decide
+
+- Which gateway comes first, Khalti or eSewa?
+- Do their sandboxes support refunds? If not, use in-app credit.
+- How long does a team get to pay? The current 10-minute hold is probably too short for 10 people.
+- What stops someone from blocking slots with lobbies that never fill? Perhaps the host pays first.
+- Can the host pay for the missing shares when time is nearly up?
+
+## Outside the code
+
+- [ ] Ask the staff at my usual futsal how they handle bookings, no-shows and advance payments.
+- [ ] surakshya-pay: tie the login proof to the user, then improve the README with a diagram,
+      screenshots and a short screen recording.
+- [ ] Pin the four strongest projects on GitHub and add screenshots to each.

@@ -2,23 +2,26 @@ import { Link, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text } from 'react-native';
 
-import { PlayerProvider } from '@/lib/player';
+import { SessionProvider, useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 
 // Opening a link straight to a court still gives a back button to the venue list.
 export const unstable_settings = { anchor: 'index' };
 
-function MyBookingsLink() {
+function AccountLink() {
+  const { user, loading, error } = useSession();
+  if (loading) return null;
+  const loggedOut = !user && !error;
   return (
-    <Link href="/bookings" style={styles.link}>
-      <Text>My bookings</Text>
+    <Link href={loggedOut ? '/login' : '/bookings'} style={styles.link}>
+      <Text>{loggedOut ? 'Log in' : 'My bookings'}</Text>
     </Link>
   );
 }
 
 export default function RootLayout() {
   return (
-    <PlayerProvider>
+    <SessionProvider>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -27,11 +30,13 @@ export default function RootLayout() {
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.page },
         }}>
-        <Stack.Screen name="index" options={{ title: 'Futsal Booking', headerRight: MyBookingsLink }} />
-        <Stack.Screen name="court/[id]" options={{ title: 'Book a slot', headerRight: MyBookingsLink }} />
+        <Stack.Screen name="index" options={{ title: 'Futsal Booking', headerRight: AccountLink }} />
+        <Stack.Screen name="court/[id]" options={{ title: 'Book a slot', headerRight: AccountLink }} />
         <Stack.Screen name="bookings" options={{ title: 'My bookings' }} />
+        <Stack.Screen name="login" options={{ title: 'Log in' }} />
+        <Stack.Screen name="register" options={{ title: 'Create account' }} />
       </Stack>
-    </PlayerProvider>
+    </SessionProvider>
   );
 }
 

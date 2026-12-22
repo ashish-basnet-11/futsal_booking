@@ -4,9 +4,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Column, ErrorNote, Loading } from '@/components/ui';
-import { getSlots, getVenues, holdSlot, type Slot } from '@/lib/api';
+import { ApiError, getSlots, getVenues, holdSlot, type Slot } from '@/lib/api';
 import { dateParts, formatDate, formatRupees, formatTime, hourOf, upcomingDates } from '@/lib/format';
-import { usePlayer } from '@/lib/player';
+import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
@@ -20,7 +20,7 @@ export default function CourtScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { player } = usePlayer();
+  const { user } = useSession();
 
   const [dates] = useState(() => upcomingDates(31)); // today plus the API's 30-day limit
   const [date, setDate] = useState(dates[0]);
@@ -42,13 +42,16 @@ export default function CourtScreen() {
   }
 
   async function hold(slot: Slot) {
+    // Logging in comes back to this screen, with the slot still selected.
+    if (!user) return router.push('/login');
     setHolding(true);
     setHoldError(null);
     try {
-      await holdSlot(player.id, id, slot.startsAt);
+      await holdSlot(id, slot.startsAt);
       setSelectedStart(null);
       router.push('/bookings');
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return router.push('/login');
       setHoldError((error as Error).message);
       setSelectedStart(null);
       slots.reload(); // Someone may have taken it, so show what's really free.
@@ -144,7 +147,7 @@ export default function CourtScreen() {
                 {formatDate(selected.startsAt)}, {formatRupees(selected.pricePaisa)}
               </Text>
             </View>
-            <Button label={holding ? 'Holding…' : 'Hold slot'} busy={holding} onPress={() => hold(selected)} />
+            <Button label={holding ? 'Holding…' : user ? 'Hold slot' : 'Log in to hold'} busy={holding} onPress={() => hold(selected)} />
           </View>
         </View>
       )}

@@ -1,5 +1,6 @@
+using System.Security.Claims;
+using Futsal.Api.Auth;
 using Futsal.Api.Data;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Futsal.Api.Bookings;
@@ -39,16 +40,12 @@ public static class BookingEndpoints
                 : Results.Problem("Court not found.", statusCode: 404);
         });
 
-        // TEMPORARY: X-User-Id stands in for login, so anyone can act as anyone.
-        // Program.cs refuses to start outside Development until real login replaces it.
+        // Who is booking always comes from the login, never from the request itself.
         app.MapPost("/bookings", async (
-            [FromHeader(Name = "X-User-Id")] Guid userId, CreateBookingRequest request,
+            ClaimsPrincipal me, CreateBookingRequest request,
             BookingService bookings, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
-            if (!await db.Users.AnyAsync(u => u.Id == userId, ct))
-                return Results.Problem("Unknown user.", statusCode: 401);
-
-            var result = await bookings.HoldAsync(request.CourtId, userId, request.StartsAt, ct);
+            var result = await bookings.HoldAsync(request.CourtId, me.UserId(), request.StartsAt, ct);
             if (result.Booking is { } held)
                 await db.Entry(held).Reference(b => b.Court).Query().Include(c => c.Venue).LoadAsync(ct);
 
@@ -59,15 +56,16 @@ public static class BookingEndpoints
                 BookingError.InvalidSlot => Results.Problem("That isn't a bookable slot.", statusCode: 400),
                 _ => Results.Problem("Someone else just took that slot.", statusCode: 409),
             };
-        });
+        }).RequireAuthorization();
 
         app.MapGet("/bookings/mine", async (
-            [FromHeader(Name = "X-User-Id")] Guid userId, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+            ClaimsPrincipal me, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
+            var userId = me.UserId();
             var mine = await db.Bookings.AsNoTracking()
                 .Include(b => b.Court).ThenInclude(c => c.Venue)
                 .Where(b => b.PlayerId == userId).OrderByDescending(b => b.StartsAt).ToListAsync(ct);
             return mine.Select(b => BookingView.From(b, clock.GetUtcNow()));
-        });
+        }).RequireAuthorization();
     }
 }

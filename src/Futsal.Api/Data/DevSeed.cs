@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Futsal.Api.Data;
@@ -11,10 +12,22 @@ public static class DevSeed
     public static readonly Guid CourtAId = new("00000000-0000-0000-0000-0000000000c1");
     public static readonly Guid CourtBId = new("00000000-0000-0000-0000-0000000000c2");
 
-    public static async Task RunAsync(AppDbContext db, DateTimeOffset now)
-    {
-        if (await db.Users.AnyAsync()) return;
+    // Every sample account uses this password. It never runs outside Development.
+    public const string Password = "futsal-demo";
 
+    public static async Task RunAsync(AppDbContext db, IPasswordHasher<User> hasher, DateTimeOffset now)
+    {
+        if (!await db.Users.AnyAsync()) await AddSampleDataAsync(db, now);
+
+        // Also covers sample accounts created before login existed.
+        Guid[] sampleIds = [OwnerId, PlayerAId, PlayerBId];
+        foreach (var user in await db.Users.Where(u => sampleIds.Contains(u.Id) && u.PasswordHash == "").ToListAsync())
+            user.PasswordHash = hasher.HashPassword(user, Password);
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task AddSampleDataAsync(AppDbContext db, DateTimeOffset now)
+    {
         db.Users.AddRange(
             new User { Id = OwnerId, Name = "Demo Owner", Email = "owner@example.com", Role = UserRole.Owner, CreatedAt = now },
             new User { Id = PlayerAId, Name = "Player A", Email = "player.a@example.com", Role = UserRole.Player, CreatedAt = now },

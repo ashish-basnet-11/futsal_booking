@@ -10,9 +10,20 @@ public class User
     public Guid Id { get; set; }
     public required string Name { get; set; }
     public required string Email { get; set; }
+    public string PasswordHash { get; set; } = ""; // Empty means nobody can log in to this account.
     public string? Phone { get; set; }
     public UserRole Role { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class Session
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public User User { get; set; } = null!;
+    public required string TokenHash { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
 }
 
 public class Venue
