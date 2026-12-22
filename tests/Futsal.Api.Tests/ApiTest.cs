@@ -20,10 +20,14 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
 {
     protected const string PlayerA = "player.a@example.com";
     protected const string PlayerB = "player.b@example.com";
+    protected const string Admin = "admin@example.com";
 
     protected readonly TestClock Clock = new(now);
     protected WebApplicationFactory<Program> App = null!;
     protected HttpClient Http = null!;
+
+    /// <summary>For tests that replace a service, for example one that would use the internet.</summary>
+    protected virtual void Configure(IServiceCollection services) { }
 
     public Task InitializeAsync()
     {
@@ -33,6 +37,7 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
             host.UseEnvironment("Development");
             host.UseSetting("ConnectionStrings:Default", connection);
             host.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock)));
+            host.ConfigureServices(Configure);
         });
         Http = NewClient();
         return Task.CompletedTask;
@@ -57,6 +62,15 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", login.GetProperty("token").GetString());
         return client;
+    }
+
+    /// <summary>What an admin does in the app: opens the futsal, then decides about the details they see.</summary>
+    protected static async Task<HttpResponseMessage> Review(
+        HttpClient admin, Guid venueId, string decision, string? reason = null, string? note = null)
+    {
+        var venue = await admin.GetFromJsonAsync<JsonElement>($"/admin/venues/{venueId}");
+        var revision = venue.GetProperty("revision").GetInt32();
+        return await admin.PostAsJsonAsync($"/admin/venues/{venueId}/review", new { decision, reason, note, revision });
     }
 
     protected async Task<T> WithDb<T>(Func<AppDbContext, Task<T>> work)

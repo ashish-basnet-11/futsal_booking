@@ -24,9 +24,9 @@ public static class BookingEndpoints
     public static void MapBookingEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/venues", async (AppDbContext db, CancellationToken ct) =>
-            await db.Venues.Where(v => v.Courts.Any()).OrderBy(v => v.Name).Select(v => new
+            await db.Venues.Where(v => v.Status == VenueStatus.Approved && v.Courts.Any()).OrderBy(v => v.Name).Select(v => new
             {
-                v.Id, v.Name, v.Address, v.OpensAt, v.ClosesAt,
+                v.Id, v.Name, v.Address, v.Latitude, v.Longitude, v.OpensAt, v.ClosesAt,
                 Courts = v.Courts.OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.BasePricePaisa }),
             }).ToListAsync(ct));
 

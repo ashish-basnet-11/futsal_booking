@@ -18,20 +18,19 @@ services:
       timeout: 3s
       retries: 20
 
-  # Rebuilds and restarts by itself when the C# code changes.
+  # Rebuilds and restarts by itself when the C# code changes. Hot reload is off because large changes crash it.
   api:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     init: true
     user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
     working_dir: /work
-    command: dotnet watch --non-interactive --project src/Futsal.Api run --no-launch-profile
+    command: dotnet watch --no-hot-reload --non-interactive --project src/Futsal.Api run --no-launch-profile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://0.0.0.0:5080
       ConnectionStrings__Default: Host=db;Database=futsal;Username=futsal;Password=futsal_dev
       # Build output stays in the container, so it can't clash with ./dev.
       ArtifactsPath: /tmp/artifacts
-      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "1"
       HOME: /tmp
       NUGET_PACKAGES: /work/.cache/nuget
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"

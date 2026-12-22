@@ -262,6 +262,10 @@ namespace Futsal.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("email");
 
+                    b.Property<bool>("IsAdmin")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_admin");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -308,6 +312,18 @@ namespace Futsal.Api.Data.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("closes_at");
 
+                    b.Property<string>("ContactPhone")
+                        .HasColumnType("text")
+                        .HasColumnName("contact_phone");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -321,16 +337,105 @@ namespace Futsal.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StatusReason")
+                        .HasColumnType("text")
+                        .HasColumnName("status_reason");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
                     b.HasKey("Id")
                         .HasName("pk_venues");
 
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_venues_owner_id");
 
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_venues_status");
+
                     b.ToTable("venues", null, t =>
                         {
                             t.HasCheckConstraint("ck_venues_hours", "opens_at < closes_at");
+
+                            t.HasCheckConstraint("ck_venues_location", "(latitude IS NULL) = (longitude IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Futsal.Api.Data.VenueReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("decision");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_id");
+
+                    b.Property<Guid>("VenueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venue_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_venue_reviews");
+
+                    b.HasIndex("ReviewerId")
+                        .HasDatabaseName("ix_venue_reviews_reviewer_id");
+
+                    b.HasIndex("VenueId", "CreatedAt")
+                        .HasDatabaseName("ix_venue_reviews_venue_id_created_at");
+
+                    b.ToTable("venue_reviews", (string)null);
                 });
 
             modelBuilder.Entity("Futsal.Api.Data.Booking", b =>
@@ -410,6 +515,27 @@ namespace Futsal.Api.Data.Migrations
                         .HasConstraintName("fk_venues_users_owner_id");
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Futsal.Api.Data.VenueReview", b =>
+                {
+                    b.HasOne("Futsal.Api.Data.User", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_venue_reviews_users_reviewer_id");
+
+                    b.HasOne("Futsal.Api.Data.Venue", "Venue")
+                        .WithMany()
+                        .HasForeignKey("VenueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_venue_reviews_venues_venue_id");
+
+                    b.Navigation("Reviewer");
+
+                    b.Navigation("Venue");
                 });
 
             modelBuilder.Entity("Futsal.Api.Data.Court", b =>

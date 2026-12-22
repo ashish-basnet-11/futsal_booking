@@ -8,7 +8,7 @@ import { Txt } from '@/components/txt';
 import { Button, ErrorNote, Loading, Page } from '@/components/ui';
 import { getMyBookings, type Booking, type User } from '@/lib/api';
 import { dateParts, formatCountdown, formatRupees, formatTimeRange } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { colors, useWide } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
 export default function BookingsScreen() {
@@ -58,6 +58,7 @@ function MyBookings({ user }: { user: User }) {
 
 /** One line of the fixture list: the date, then the match. */
 function BookingRow({ booking }: { booking: Booking }) {
+  const wide = useWide();
   const [now, setNow] = useState(() => Date.now());
   const holdEnds = booking.status === 'Held' && booking.holdExpiresAt ? Date.parse(booking.holdExpiresAt) : null;
   const holding = holdEnds !== null && holdEnds > now;
@@ -78,18 +79,20 @@ function BookingRow({ booking }: { booking: Booking }) {
         <Txt variant="figure" color={color} style={styles.day}>{day}</Txt>
         <Txt variant="small" color={color}>{month}</Txt>
       </View>
-      <View style={styles.match}>
-        <Txt variant="figure" color={color}>{formatTimeRange(booking.startsAt, booking.endsAt)}</Txt>
-        <Txt color={color}>{booking.courtName}, {booking.venueName}</Txt>
-        <Txt color={colors.muted}>{formatRupees(booking.pricePaisa)}</Txt>
+      <View style={[styles.match, wide && styles.matchWide]}>
+        <Txt variant="figure" color={color} style={wide && styles.time}>{formatTimeRange(booking.startsAt, booking.endsAt)}</Txt>
+        <Txt color={color} style={wide && styles.court}>{booking.courtName}, {booking.venueName}</Txt>
+        <Txt color={wide ? color : colors.muted} style={wide && styles.price}>{formatRupees(booking.pricePaisa)}</Txt>
       </View>
-      {holding ? (
-        <Status kind="held">Held for {formatCountdown(holdEnds - now)}</Status>
-      ) : booking.status === 'Confirmed' ? (
-        <Status kind="confirmed">Confirmed</Status>
-      ) : (
-        <Status>{booking.status === 'Cancelled' ? 'Cancelled' : 'Hold ran out'}</Status>
-      )}
+      <View style={wide && styles.status}>
+        {holding ? (
+          <Status kind="held">Held for {formatCountdown(holdEnds - now)}</Status>
+        ) : booking.status === 'Confirmed' ? (
+          <Status kind="confirmed">Confirmed</Status>
+        ) : (
+          <Status>{booking.status === 'Cancelled' ? 'Cancelled' : 'Hold ran out'}</Status>
+        )}
+      </View>
     </View>
   );
 }
@@ -109,5 +112,10 @@ const styles = StyleSheet.create({
   },
   date: { width: 48, alignItems: 'center' },
   day: { fontSize: 34, lineHeight: 34 },
+  matchWide: { flexDirection: 'row', alignItems: 'center', gap: 24, paddingLeft: 12 },
+  time: { width: 170 },
+  court: { flex: 1 },
+  price: { width: 90, textAlign: 'right' },
+  status: { width: 150, alignItems: 'flex-end' },
   match: { flexGrow: 1, flexBasis: 140 },
 });

@@ -2,17 +2,24 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Txt } from '@/components/txt';
-import { colors, fonts, useWide } from '@/lib/theme';
+import { colors, fonts, PAGE_WIDTH, steadyScroll, useWide } from '@/lib/theme';
 
 /** A scrolling screen. Narrow keeps forms readable; otherwise content may use two columns on wide screens. */
 export function Page({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
   const wide = useWide();
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView style={steadyScroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={[styles.column, wide && styles.columnWide, narrow && styles.narrow]}>{children}</View>
     </ScrollView>
   );
 }
+
+/** For wide screens: two columns side by side, and `sticky` can keep the shorter one in view. */
+export const columns = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 48 },
+  main: { flex: 1, minWidth: 0 },
+  side: { width: 360 },
+});
 
 type ButtonProps = { label: string; onPress: () => void; busy?: boolean };
 
@@ -39,7 +46,7 @@ export function Field({ label, ...input }: { label: string } & ComponentProps<ty
       <Txt variant="strong">{label}</Txt>
       <TextInput
         accessibilityLabel={label}
-        style={[styles.input, focused && styles.inputFocused]}
+        style={[styles.input, input.multiline && styles.multiline, focused && styles.inputFocused]}
         {...input}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -62,7 +69,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 const styles = StyleSheet.create({
-  column: { width: '100%', maxWidth: 1080, alignSelf: 'center', padding: 16, paddingBottom: 40, gap: 20 },
+  column: { width: '100%', maxWidth: PAGE_WIDTH, alignSelf: 'center', padding: 16, paddingBottom: 40, gap: 20 },
   columnWide: { paddingHorizontal: 32, paddingTop: 32, gap: 28 },
   narrow: { maxWidth: 520 },
   button: {
@@ -94,6 +101,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 17,
   },
+  multiline: { minHeight: 96, paddingVertical: 12, textAlignVertical: 'top' },
   inputFocused: { borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 13 },
   loading: { marginVertical: 48 },
   error: { backgroundColor: colors.dangerPage, borderRadius: 6, padding: 16, gap: 12, alignItems: 'flex-start' },

@@ -18,7 +18,7 @@ Open http://localhost:8081. The API is on http://localhost:5080 and Postgres on 
 start takes a few minutes to download everything. Code changes to the API and the app show up by themselves.
 
 In development, the database is created and filled with sample data on startup. You can log in as
-`player.a@example.com`, `player.b@example.com` or `owner@example.com`; their password is in
+`player.a@example.com`, `player.b@example.com`, `owner@example.com` or `admin@example.com`; their password is in
 [DevSeed.cs](src/Futsal.Api/Data/DevSeed.cs).
 
 If your Linux user ID isn't 1000, put `DEV_UID` and `DEV_GID` (from `id -u` and `id -g`) in a `.env` file.
@@ -53,11 +53,25 @@ the connection isn't encrypted, so others on it could read what you send, includ
 
 If the API is somewhere else, set `EXPO_PUBLIC_API_URL` before starting the app.
 
+## The map
+
+The web app draws its map with [MapLibre](https://maplibre.org) and free tiles from
+[OpenFreeMap](https://openfreemap.org), which need no key or card. The credits on the map are required,
+so keep them visible. To use another provider, set `EXPO_PUBLIC_MAP_STYLE` to its MapLibre style address.
+
+Owners find their futsal by searching. The API asks [Photon](https://photon.komoot.io), which searches
+OpenStreetMap data. Its free public server is for light use and has no guarantees, so searches are limited
+and remembered for a day. For a real launch, run your own Photon or use a paid provider: `Places__Url` sets
+the address of any Photon server.
+
+The Android app shows the same futsals as a list for now. Its map needs a development build, because
+Expo Go doesn't include MapLibre. "Near me" works out distances on the device and never sends them to our API.
+
 ## Endpoints
 
 | Method | Path | |
 |---|---|---|
-| GET | `/venues` | Venues and their courts |
+| GET | `/venues` | Approved venues, their courts and their place on the map |
 | GET | `/courts/{id}/slots?date=2026-01-31` | Slots with price and availability |
 | GET | `/slots?date=2026-01-31` | The same for every court at once |
 | POST | `/auth/register` | Create an account and log in |
@@ -66,14 +80,35 @@ If the API is somewhere else, set `EXPO_PUBLIC_API_URL` before starting the app.
 | GET | `/auth/me` | Who is logged in |
 | POST | `/bookings` | Hold a slot for 10 minutes: `{ "courtId": "...", "startsAt": "..." }` (login needed) |
 | GET | `/bookings/mine` | Your bookings (login needed) |
+| GET | `/places?q=royal futsal` | Look up a place in Nepal by name (login needed) |
 | GET, POST | `/owner/venues` | Your futsals, or list a new one |
-| PUT | `/owner/venues/{id}` | Change its name, address or hours |
+| PUT | `/owner/venues/{id}` | Change its name, address, map pin or hours |
 | POST | `/owner/venues/{id}/courts` | Add a court with its prices |
 | PUT | `/owner/courts/{id}` | Change a court and its prices |
 | GET | `/owner/venues/{id}/schedule?date=2026-01-31` | Who has booked that day |
+| GET | `/admin/venues?status=Pending` | Futsals to review (admins only) |
+| GET | `/admin/venues/{id}` | One futsal with its owner, past decisions and look-alikes |
+| PUT | `/admin/venues/{id}/pin` | Place or move its map pin |
+| POST | `/admin/venues/{id}/review` | Approve, reject or suspend it |
 
 Any account can list a futsal, which makes it an owner account. Owners only reach their own futsals:
 anyone else's answers "not found".
+
+## How futsals are approved
+
+1. A new futsal is `Pending`. Its owner can set it up, but players can't see or book it.
+   The map pin is optional at this point, because an admin can place it. Approval needs one.
+2. An admin checks that it exists and who runs it, then approves or rejects it. Every decision is kept,
+   with who made it, how they checked, and a copy of the details they saw.
+3. If the owner later changes the name or address, or moves the pin over 200 m from what was approved,
+   it goes back to `Pending`.
+4. An admin can suspend a futsal. That stops new bookings and keeps the existing ones.
+
+Admin rights are only given on the server, never in the app. Create an account first, then:
+
+    ./dev run --project src/Futsal.Api -- make-admin you@example.com
+
+`remove-admin` takes them away again. In development, `admin@example.com` is a sample admin.
 
 ## How login works
 

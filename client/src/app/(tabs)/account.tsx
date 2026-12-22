@@ -4,10 +4,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { RequireLogin } from '@/components/require-login';
 import { Txt } from '@/components/txt';
-import { ErrorNote, Page, SecondaryButton } from '@/components/ui';
+import { ErrorNote, Page, SecondaryButton, columns } from '@/components/ui';
 import type { User } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { colors } from '@/lib/theme';
+import { colors, useWide } from '@/lib/theme';
 
 export default function AccountScreen() {
   return (
@@ -22,6 +22,7 @@ export default function AccountScreen() {
 function Account({ user }: { user: User }) {
   const { logout } = useSession();
   const router = useRouter();
+  const wide = useWide();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,27 +37,46 @@ function Account({ user }: { user: User }) {
     }
   }
 
-  return (
+  const logOut = (
     <>
-      <View>
-        <Txt variant="display">{user.name}</Txt>
-        <Txt color={colors.muted}>{user.email}</Txt>
-      </View>
-      {user.role === 'Player' && (
-        <View style={styles.section}>
-          <Txt variant="heading">Do you run a futsal?</Txt>
-          <Txt>List it here with your hours and prices, and players can book it online.</Txt>
-          <SecondaryButton label="List my futsal" onPress={() => router.navigate('/owner')} />
-        </View>
-      )}
       {error && <ErrorNote message={error} />}
       <View style={styles.section}>
         <SecondaryButton label={leaving ? 'Logging out…' : 'Log out'} busy={leaving} onPress={leave} />
       </View>
     </>
   );
+
+  return (
+    <View style={[styles.account, wide && columns.row]}>
+      <View style={[styles.account, wide && columns.side]}>
+        <View>
+          <Txt variant="display">{user.name}</Txt>
+          <Txt color={colors.muted}>{user.email}</Txt>
+        </View>
+        {wide && logOut}
+      </View>
+      <View style={[styles.account, wide && columns.main]}>
+        {user.role === 'Player' && (
+          <View style={styles.section}>
+            <Txt variant="heading">Do you run a futsal?</Txt>
+            <Txt>List it here with your hours and prices, and players can book it online.</Txt>
+            <SecondaryButton label="List my futsal" onPress={() => router.navigate('/owner')} />
+          </View>
+        )}
+        {user.isAdmin && (
+          <View style={styles.section}>
+            <Txt variant="heading">Admin</Txt>
+            <Txt>Check new futsals before players can see them.</Txt>
+            <SecondaryButton label="Review futsals" onPress={() => router.push('/admin')} />
+          </View>
+        )}
+      </View>
+      {!wide && logOut}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  account: { gap: 20 },
   section: { gap: 12, alignItems: 'flex-start', paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line },
 });

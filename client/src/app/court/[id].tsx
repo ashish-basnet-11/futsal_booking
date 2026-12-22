@@ -1,37 +1,38 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DateStrip } from '@/components/date-strip';
+import { Calendar } from '@/components/calendar';
 import { Pitch } from '@/components/pitch';
 import { Txt } from '@/components/txt';
-import { Button, ErrorNote, Loading } from '@/components/ui';
-import { ApiError, getSlots, getVenues, holdSlot, type Slot } from '@/lib/api';
+import { Button, ErrorNote, Loading, columns } from '@/components/ui';
+import { getSlots, getVenues } from '@/lib/api';
 import { formatDate, formatRupees, formatTimeRange, upcomingDates } from '@/lib/format';
-import { useSession } from '@/lib/session';
-import { colors, useWide } from '@/lib/theme';
+import { colors, PAGE_WIDTH, steadyScroll, sticky, useWide } from '@/lib/theme';
+import { useHold } from '@/lib/use-hold';
 import { useLoad } from '@/lib/use-load';
 
 export default function CourtScreen() {
   const params = useLocalSearchParams<{ id: string; date?: string }>();
   const { id } = params;
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const wide = useWide();
-  const { user } = useSession();
 
   const [dates] = useState(() => upcomingDates(31)); // today plus the API's 30-day limit
   const [date, setDate] = useState(() => dates.find((d) => d === params.date) ?? dates[0]);
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
-  const [holding, setHolding] = useState(false);
-  const [holdError, setHoldError] = useState<string | null>(null);
 
   const venues = useLoad('venues', getVenues);
   // Hours that have already started are left out, since nobody can book them.
   const slots = useLoad(`${id}|${date}`, async (signal) =>
     (await getSlots(id, date, signal)).filter((s) => Date.parse(s.startsAt) > Date.now()),
   );
+
+  const { hold, holding, error: holdError, clearError, label } = useHold(() => {
+    setSelectedStart(null);
+    slots.reload(); // Someone may have taken it, so show what's really free.
+  });
 
   const venue = venues.data?.find((v) => v.courts.some((c) => c.id === id));
   const court = venue?.courts.find((c) => c.id === id);
@@ -40,26 +41,7 @@ export default function CourtScreen() {
   function chooseDate(next: string) {
     setDate(next);
     setSelectedStart(null);
-    setHoldError(null);
-  }
-
-  async function hold(slot: Slot) {
-    // Logging in comes back to this screen, with the slot still selected.
-    if (!user) return router.push('/login');
-    setHolding(true);
-    setHoldError(null);
-    try {
-      await holdSlot(id, slot.startsAt);
-      setSelectedStart(null);
-      router.dismissTo('/bookings');
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) return router.push('/login');
-      setHoldError((error as Error).message);
-      setSelectedStart(null);
-      slots.reload(); // Someone may have taken it, so show what's really free.
-    } finally {
-      setHolding(false);
-    }
+    clearError();
   }
 
   const choice = (
@@ -74,9 +56,9 @@ export default function CourtScreen() {
             </Txt>
           </View>
           <Button
-            label={holding ? 'Holding…' : user ? 'Hold court' : 'Log in to hold'}
+            label={label}
             busy={holding}
-            onPress={() => hold(selected)}
+            onPress={() => hold(id, selected.startsAt)}
           />
           {wide && <Txt color={colors.muted}>We keep it for you for 10 minutes.</Txt>}
         </View>
@@ -99,7 +81,7 @@ export default function CourtScreen() {
         disabled={holding}
         onSelect={(slot) => {
           setSelectedStart(slot.startsAt);
-          setHoldError(null);
+          clearError();
         }}
       />
     </>
@@ -107,16 +89,16 @@ export default function CourtScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView>
+      <ScrollView style={steadyScroll}>
         <View style={[styles.page, wide && styles.pageWide]}>
-          <View style={[styles.about, wide && styles.aboutWide]}>
+          <View style={[styles.about, wide && [columns.main, sticky]]}>
             {venue && court && (
               <View>
                 <Txt variant="display">{court.name}</Txt>
                 <Txt color={colors.muted}>{venue.name}, {venue.address}</Txt>
               </View>
             )}
-            <DateStrip dates={dates} selected={date} onSelect={chooseDate} />
+            <Calendar dates={dates} selected={date} onSelect={chooseDate} />
             {wide && (selected || holdError ? choice : <Txt>Choose an hour on the pitch.</Txt>)}
           </View>
           <View style={[styles.pitch, wide && styles.pitchWide]}>{pitch}</View>
@@ -131,15 +113,9 @@ export default function CourtScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  page: { width: '100%', maxWidth: 1080, alignSelf: 'center', padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20 },
-  pageWide: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 32, gap: 48 },
+  page: { width: '100%', maxWidth: PAGE_WIDTH, alignSelf: 'center', padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20 },
+  pageWide: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 32, paddingTop: 20, gap: 48 },
   about: { gap: 20 },
-  aboutWide: {
-    flex: 1,
-    minWidth: 0,
-    // Keeps the hold button in view while the pitch scrolls. Browsers only, and React Native has no type for it.
-    ...Platform.select({ web: { position: 'sticky' as 'relative', top: 16 } }),
-  },
   pitch: { gap: 16 },
   pitchWide: { width: 440 },
   bar: { backgroundColor: colors.chalk, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 16, paddingTop: 12 },

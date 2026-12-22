@@ -6,6 +6,8 @@ export type Venue = {
   id: string;
   name: string;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   opensAt: string;
   closesAt: string;
   courts: Court[];
@@ -24,17 +26,26 @@ export type Booking = {
   pricePaisa: number;
 };
 
-export type User = { id: string; name: string; email: string; role: 'Player' | 'Owner' };
+export type User = { id: string; name: string; email: string; role: 'Player' | 'Owner'; isAdmin: boolean };
 export type Login = { user: User; token: string | null };
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 /** A price that replaces the standard one at certain times. A null day means every day. */
 export type PricingRule = { day: Weekday | null; startsAt: string; endsAt: string; pricePaisa: number };
-export type VenueDetails = { name: string; address: string; opensAt: string; closesAt: string };
+export type VenueDetails = Omit<Venue, 'id' | 'courts'> & { contactPhone: string | null };
+/** Players only see approved futsals. */
+export type VenueStatus = 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
 export type CourtDetails = { name: string; basePricePaisa: number; pricingRules: PricingRule[] };
 export type OwnedCourt = CourtDetails & { id: string };
-export type OwnedVenue = VenueDetails & { id: string; courts: OwnedCourt[] };
+export type OwnedVenue = VenueDetails & {
+  id: string;
+  courts: OwnedCourt[];
+  status: VenueStatus;
+  statusReason: string | null;
+  /** Sent back when saving, so changes made by someone else in the meantime aren't undone. */
+  revision: number;
+};
 export type ScheduledBooking = {
   id: string;
   startsAt: string;
@@ -44,6 +55,43 @@ export type ScheduledBooking = {
   playerName: string;
 };
 export type CourtSchedule = { id: string; name: string; bookings: ScheduledBooking[] };
+
+export type VenueToReview = { id: string; name: string; address: string; submittedAt: string; ownerName: string };
+export type VenueReview = {
+  id: string;
+  decision: VenueStatus;
+  reason: string | null;
+  note: string | null;
+  createdAt: string;
+  reviewerName: string;
+  /** The details as they were when this was decided. */
+  name: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+};
+export type VenueForReview = Venue & {
+  contactPhone: string | null;
+  status: VenueStatus;
+  submittedAt: string;
+  revision: number;
+  owner: { name: string; email: string; createdAt: string };
+  history: VenueReview[];
+  /** Other futsals with the same name, or in almost the same place. */
+  similar: {
+    id: string;
+    name: string;
+    address: string;
+    status: VenueStatus;
+    ownerName: string;
+    sameName: boolean;
+    metres: number | null;
+  }[];
+};
+export type Decision = { decision: VenueStatus; reason: string; note: string; revision: number };
+
+/** Something on the map. `isVenue` is false for areas, streets and landmarks. */
+export type FoundPlace = { name: string; address: string; latitude: number; longitude: number; isVenue: boolean };
 
 function findApiUrl() {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
@@ -131,8 +179,8 @@ export const getOwnedVenues = (signal?: AbortSignal) => request<OwnedVenue[]>('/
 export const addVenue = (venue: VenueDetails) =>
   request<{ id: string }>('/owner/venues', { method: 'POST', body: JSON.stringify(venue) });
 
-export const updateVenue = (id: string, venue: VenueDetails) =>
-  request<void>(`/owner/venues/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(venue) });
+export const updateVenue = (id: string, venue: VenueDetails & { revision: number }) =>
+  request<{ status: VenueStatus }>(`/owner/venues/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(venue) });
 
 export const addCourt = (venueId: string, court: CourtDetails) =>
   request<{ id: string }>(`/owner/venues/${encodeURIComponent(venueId)}/courts`, {
@@ -145,3 +193,17 @@ export const updateCourt = (id: string, court: CourtDetails) =>
 
 export const getSchedule = (venueId: string, date: string, signal?: AbortSignal) =>
   request<CourtSchedule[]>(`/owner/venues/${encodeURIComponent(venueId)}/schedule?date=${date}`, { signal });
+
+export const getVenuesToReview = (status: VenueStatus, signal?: AbortSignal) =>
+  request<VenueToReview[]>(`/admin/venues?status=${status}`, { signal });
+
+export const getVenueForReview = (id: string, signal?: AbortSignal) =>
+  request<VenueForReview>(`/admin/venues/${encodeURIComponent(id)}`, { signal });
+
+export const reviewVenue = (id: string, decision: Decision) =>
+  request<void>(`/admin/venues/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify(decision) });
+
+export const placePin = (id: string, pin: { latitude: number; longitude: number; revision: number }) =>
+  request<void>(`/admin/venues/${encodeURIComponent(id)}/pin`, { method: 'PUT', body: JSON.stringify(pin) });
+
+export const findPlaces = (query: string) => request<FoundPlace[]>(`/places?q=${encodeURIComponent(query.trim())}`);

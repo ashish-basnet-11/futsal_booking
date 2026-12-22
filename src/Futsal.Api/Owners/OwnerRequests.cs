@@ -3,13 +3,19 @@ using Futsal.Api.Data;
 
 namespace Futsal.Api.Owners;
 
-public record VenueRequest(string? Name, string? Address, TimeOnly OpensAt, TimeOnly ClosesAt)
+public record VenueRequest(
+    string? Name, string? Address, TimeOnly OpensAt, TimeOnly ClosesAt, string? ContactPhone,
+    double? Latitude = null, double? Longitude = null, int? Revision = null)
 {
     /// <summary>Returns what's wrong, in words the owner can act on, or null if it's fine.</summary>
     public string? Problem()
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Trim().Length > 100) return "Enter the futsal's name.";
         if (string.IsNullOrWhiteSpace(Address) || Address.Trim().Length > 200) return "Enter the address.";
+        if (!OwnerRules.IsPhone(ContactPhone)) return "Enter a phone number we can reach you on.";
+        // The pin is optional, but it has to be complete, and a futsal outside Nepal is a mistake.
+        if (Latitude.HasValue != Longitude.HasValue) return "Place the pin on the map again.";
+        if (Latitude is { } lat && Longitude is { } lng && !OwnerRules.IsInNepal(lat, lng)) return "Place the pin inside Nepal.";
         if (!OwnerRules.IsWholeMinute(OpensAt) || !OwnerRules.IsWholeMinute(ClosesAt)) return "Use whole minutes for the opening hours.";
         // Compared as durations, because subtracting a later TimeOnly wraps around midnight.
         if (ClosesAt.ToTimeSpan() - OpensAt.ToTimeSpan() < SlotPlanner.SlotLength) return "Closing time must be at least an hour after opening time.";
@@ -54,5 +60,11 @@ public record CourtRequest(string? Name, int BasePricePaisa, List<PricingRuleReq
 internal static class OwnerRules
 {
     public static bool IsWholeMinute(TimeOnly time) => time.Ticks % TimeSpan.TicksPerMinute == 0;
+    /// <summary>A rough box around the country, enough to catch a pin in the wrong place.</summary>
+    public static bool IsInNepal(double latitude, double longitude) =>
+        latitude is >= 26.3 and <= 30.5 && longitude is >= 80.0 and <= 88.3;
+    public static bool IsPhone(string? phone) =>
+        phone is { Length: <= 20 } && phone.Trim().TrimStart('+') is var rest &&
+        rest.All(c => char.IsAsciiDigit(c) || c is ' ' or '-') && rest.Count(char.IsAsciiDigit) is >= 7 and <= 15;
     public static bool IsPrice(int paisa) => paisa is >= 100 and <= 100_000_00;
 }

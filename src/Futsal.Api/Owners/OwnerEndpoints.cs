@@ -13,6 +13,10 @@ namespace Futsal.Api.Owners;
 /// </summary>
 public static class OwnerEndpoints
 {
+    // Stops one account from filling the review list.
+    private const int MaxUnapproved = 5;
+    private const double MaxPinMoveMetres = 200;
+
     public static void MapOwnerEndpoints(this IEndpointRouteBuilder app)
     {
         var owner = app.MapGroup("/owner").RequireAuthorization();
@@ -22,7 +26,7 @@ public static class OwnerEndpoints
             var userId = me.UserId();
             return await db.Venues.Where(v => v.OwnerId == userId).OrderBy(v => v.Name).Select(v => new
             {
-                v.Id, v.Name, v.Address, v.OpensAt, v.ClosesAt,
+                v.Id, v.Name, v.Address, v.ContactPhone, v.Status, v.StatusReason, v.Revision, v.Latitude, v.Longitude, v.OpensAt, v.ClosesAt,
                 Courts = v.Courts.OrderBy(c => c.Name).Select(c => new
                 {
                     c.Id, c.Name, c.BasePricePaisa,
@@ -32,15 +36,18 @@ public static class OwnerEndpoints
             }).ToListAsync(ct);
         });
 
-        // Anyone with an account can list a futsal. Doing so is what makes them an owner.
-        owner.MapPost("/venues", async (ClaimsPrincipal me, VenueRequest request, AppDbContext db, CancellationToken ct) =>
+        // Anyone with an account can list a futsal, which makes them an owner. Players only see it once an admin approves it.
+        owner.MapPost("/venues", async (ClaimsPrincipal me, VenueRequest request, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             if (request.Problem() is { } problem) return Invalid(problem);
 
             var userId = me.UserId();
+            if (await db.Venues.CountAsync(v => v.OwnerId == userId && (v.Status == VenueStatus.Pending || v.Status == VenueStatus.Rejected), ct) >= MaxUnapproved)
+                return Invalid($"You already have {MaxUnapproved} futsals that aren't approved. Wait for those first.");
+
             var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
             user.Role = UserRole.Owner;
-            var venue = new Venue { OwnerId = userId, Name = "", Address = "" };
+            var venue = new Venue { OwnerId = userId, Name = "", Address = "", SubmittedAt = clock.GetUtcNow() };
             Apply(request, venue);
             db.Venues.Add(venue);
             await db.SaveChangesAsync(ct);
@@ -48,16 +55,30 @@ public static class OwnerEndpoints
         });
 
         // Bookings already made keep their time, even if they now fall outside opening hours.
-        owner.MapPut("/venues/{id:guid}", async (Guid id, ClaimsPrincipal me, VenueRequest request, AppDbContext db, CancellationToken ct) =>
+        // Changing what was approved hides the venue again until the new details are approved.
+        owner.MapPut("/venues/{id:guid}", async (Guid id, ClaimsPrincipal me, VenueRequest request, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             if (request.Problem() is { } problem) return Invalid(problem);
 
             var userId = me.UserId();
             var venue = await db.Venues.FirstOrDefaultAsync(v => v.Id == id && v.OwnerId == userId, ct);
             if (venue is null) return VenueNotFound();
+            // An admin may have placed the pin while the owner had the form open. Saving must not undo that.
+            if (request.Revision is { } seen && seen != venue.Revision) return Changed();
             Apply(request, venue);
-            await db.SaveChangesAsync(ct);
-            return Results.NoContent();
+            venue.Revision++;
+            if (venue.Status == VenueStatus.Rejected || (venue.Status == VenueStatus.Approved && await DiffersFromApprovedAsync(venue, db, ct)))
+                (venue.Status, venue.StatusReason, venue.SubmittedAt) = (VenueStatus.Pending, null, clock.GetUtcNow());
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Changed();
+            }
+            return Results.Ok(new { venue.Status });
         });
 
         owner.MapPost("/venues/{id:guid}/courts", async (Guid id, ClaimsPrincipal me, CourtRequest request, AppDbContext db, CancellationToken ct) =>
@@ -132,8 +153,33 @@ public static class OwnerEndpoints
     {
         venue.Name = request.Name!.Trim();
         venue.Address = request.Address!.Trim();
+        venue.ContactPhone = request.ContactPhone!.Trim();
+        venue.Latitude = request.Latitude;
+        venue.Longitude = request.Longitude;
         venue.OpensAt = request.OpensAt;
         venue.ClosesAt = request.ClosesAt;
+    }
+
+    /// <summary>
+    /// Compared with what was last approved, not with the last save, so many small changes add up.
+    /// Nudging the pin is fine.
+    /// </summary>
+    private static async Task<bool> DiffersFromApprovedAsync(Venue venue, AppDbContext db, CancellationToken ct)
+    {
+        var approved = await db.VenueReviews.AsNoTracking()
+            .Where(r => r.VenueId == venue.Id && r.Decision == VenueStatus.Approved)
+            .OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(ct);
+        if (approved is null) return true;
+
+        var samePlace = (approved.Latitude, venue.Latitude) switch
+        {
+            (null, null) => true,
+            (null, _) or (_, null) => false,
+            _ => Geo.Metres(approved.Latitude!.Value, approved.Longitude!.Value, venue.Latitude!.Value, venue.Longitude!.Value) <= MaxPinMoveMetres,
+        };
+        return !samePlace
+            || !string.Equals(approved.Name, venue.Name, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(approved.Address, venue.Address, StringComparison.OrdinalIgnoreCase);
     }
 
     private static PricingRule ToRule(PricingRuleRequest r) =>
@@ -155,5 +201,7 @@ public static class OwnerEndpoints
     }
 
     private static IResult Invalid(string message) => Results.Problem(message, statusCode: 400);
+    private static IResult Changed() =>
+        Results.Problem("This futsal was changed or reviewed while you had it open. Go back, open it again, then make your change.", statusCode: 409);
     private static IResult VenueNotFound() => Results.Problem("Futsal not found.", statusCode: 404);
 }

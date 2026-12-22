@@ -19,10 +19,19 @@ This app lets the whole team pay their own share before the booking is confirmed
 - [x] **1. Booking API:** venues, slots, prices, 10-minute holds, no double booking
 - [x] **2. App screens:** courts, slots and my bookings, in one codebase for web and Android
   - [ ] Try it on a real Android phone
+- [ ] **Map home screen**
+  - [x] Web: price pins for the chosen day and hour, nearest first, owners place their own pin
+  - [ ] Android: the same map with `@maplibre/maplibre-react-native`, in a development build
 - [ ] **3. Accounts**
   - [x] Player sign up, login and logout, on the API, web and Android code
   - [ ] Try login on a real Android phone
   - [x] Owners list a futsal, add courts and prices, and see each day's bookings
+- [ ] **Ready for a trial with a real futsal**
+  - [x] Futsals wait for an admin's approval before players see them
+  - [x] Owners find their place by searching, and an admin can place the pin for them
+  - [ ] Paste a Google Maps link instead, if owners ask for it
+  - [ ] Owners block hours for phone and walk-in bookings
+  - [ ] Players cancel a hold
 - [ ] **4. Single payment** (after the design is finished)
 - [ ] **5. Split payment**
 - [ ] **6. Live lobby**
@@ -82,6 +91,7 @@ These are the best parts to explain in an interview.
   overlapping bookings itself, Expo for one web and Android codebase.
 - **No blockchain here:** a court has one trusted owner, so a normal database fits better.
 - **Money is stored in whole paisa**, and times in UTC but shown in Nepal time.
+- **An admin approves every futsal by hand**, because a visit proves more than an uploaded document.
 - **iOS is skipped for now**, because distributing there needs a paid Apple developer account.
 
 ## Deploying for free
@@ -104,9 +114,15 @@ closing time at the other. Worn stripes are taken, and the ball rolls to the hou
 - The font is Anek Latin (free licence, `client/assets/fonts/OFL.txt`): condensed for names, times
   and prices, normal width for reading.
 
+The home screen works like a ride app: the map fills the screen, and a sheet asks when you want to play.
+
+- Each pin shows the lowest price at the chosen hour, or "Full". The selected pin is orange.
+- The map is only extra. If it can't load, the list in the sheet still does everything.
+- Files ending in `.web.tsx` hold the web map. The same name without `.web` is what phones get.
+
 ## Still to decide
 
-- Who checks that a listed futsal is real? Anyone can list one now, which must change before real money.
+- What proof do paid futsals need? Perhaps business registration or PAN, and a payout account in the same name.
 - Which gateway comes first, Khalti or eSewa?
 - Do their sandboxes support refunds? If not, use in-app credit.
 - How long does a team get to pay? The current 10-minute hold is probably too short for 10 people.

@@ -128,7 +128,7 @@ public class BookingTests() : ApiTest(NepalTime.At(Monday, new TimeOnly(10, 0)))
             .GetProperty("slots").EnumerateArray().Where(s => !s.GetProperty("available").GetBoolean())
             .Select(s => s.GetProperty("startsAt").GetDateTimeOffset().Hour).ToList();
 
-        Assert.Equal(2, courts.Count);
+        Assert.Equal(await WithDb(db => db.Courts.CountAsync()), courts.Count);
         Assert.Equal([18], Taken(DevSeed.CourtAId));
         Assert.Equal([6], Taken(DevSeed.CourtBId));
         Assert.Equal(HttpStatusCode.BadRequest, (await Http.GetAsync("/slots?date=2026-01-04")).StatusCode);

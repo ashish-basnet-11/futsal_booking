@@ -7,6 +7,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<User> Users => Set<User>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Venue> Venues => Set<Venue>();
+    public DbSet<VenueReview> VenueReviews => Set<VenueReview>();
     public DbSet<Court> Courts => Set<Court>();
     public DbSet<PricingRule> PricingRules => Set<PricingRule>();
     public DbSet<Booking> Bookings => Set<Booking>();
@@ -16,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     {
         // Store enums as readable text instead of numbers.
         config.Properties<UserRole>().HaveConversion<string>().HaveMaxLength(20);
+        config.Properties<VenueStatus>().HaveConversion<string>().HaveMaxLength(20);
         config.Properties<BookingStatus>().HaveConversion<string>().HaveMaxLength(20);
         config.Properties<PaymentGateway>().HaveConversion<string>().HaveMaxLength(20);
         config.Properties<PaymentStatus>().HaveConversion<string>().HaveMaxLength(20);
@@ -34,7 +36,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         model.Entity<Venue>(e =>
         {
             e.HasOne(v => v.Owner).WithMany().OnDelete(DeleteBehavior.Restrict);
-            e.ToTable(t => t.HasCheckConstraint("ck_venues_hours", "opens_at < closes_at"));
+            e.HasIndex(v => v.Status);
+            // Venues listed before reviews existed have to be reviewed too.
+            e.Property(v => v.Status).HasDefaultValue(VenueStatus.Pending);
+            e.Property(v => v.Revision).IsConcurrencyToken();
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_venues_hours", "opens_at < closes_at");
+                t.HasCheckConstraint("ck_venues_location", "(latitude IS NULL) = (longitude IS NULL)");
+            });
+        });
+
+        model.Entity<VenueReview>(e =>
+        {
+            e.HasOne(r => r.Venue).WithMany().OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(r => r.Reviewer).WithMany().OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(r => new { r.VenueId, r.CreatedAt });
         });
 
         model.Entity<Court>(e =>

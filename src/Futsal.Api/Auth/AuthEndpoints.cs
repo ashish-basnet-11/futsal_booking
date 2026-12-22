@@ -11,7 +11,7 @@ public enum ClientKind { Web, Native }
 
 public record RegisterRequest(string? Name, string? Email, string? Password, ClientKind Client);
 public record LoginRequest(string? Email, string? Password, ClientKind Client);
-public record UserView(Guid Id, string Name, string Email, UserRole Role);
+public record UserView(Guid Id, string Name, string Email, UserRole Role, bool IsAdmin);
 
 /// <summary>Token is only filled in for the phone app. The web app gets a cookie that scripts can't read.</summary>
 public record LoginView(UserView User, string? Token);
@@ -85,14 +85,15 @@ public static class AuthEndpoints
             me.UserId(),
             me.FindFirstValue(ClaimTypes.Name)!,
             me.FindFirstValue(ClaimTypes.Email)!,
-            Enum.Parse<UserRole>(me.FindFirstValue(ClaimTypes.Role)!))).RequireAuthorization();
+            Enum.Parse<UserRole>(me.FindFirstValue(ClaimTypes.Role)!),
+            me.HasClaim(SessionAuthHandler.AdminClaim, "true"))).RequireAuthorization();
     }
 
     private static async Task<IResult> LogInAsync(
         HttpContext http, SessionService sessions, User user, ClientKind client, CancellationToken ct)
     {
         var token = await sessions.CreateAsync(user.Id, ct);
-        var view = new UserView(user.Id, user.Name, user.Email, user.Role);
+        var view = new UserView(user.Id, user.Name, user.Email, user.Role, user.IsAdmin);
         if (client == ClientKind.Native) return Results.Ok(new LoginView(view, token));
 
         var options = CookieOptions(http);

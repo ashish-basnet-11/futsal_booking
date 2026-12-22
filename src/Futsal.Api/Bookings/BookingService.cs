@@ -23,7 +23,7 @@ public class BookingService(AppDbContext db, TimeProvider clock)
         return date >= today && date <= today.AddDays(MaxDaysAhead);
     }
 
-    /// <summary>All slots for a court on a date, or null if the court doesn't exist.</summary>
+    /// <summary>All slots for a court on a date, or null if there's no such court or its venue isn't approved.</summary>
     public async Task<List<SlotView>?> GetSlotsAsync(Guid courtId, DateOnly date, CancellationToken ct)
     {
         var court = await LoadCourtAsync(courtId, ct);
@@ -33,7 +33,9 @@ public class BookingService(AppDbContext db, TimeProvider clock)
     /// <summary>Every court's slots on a date, so the app can show them together with a single request.</summary>
     public async Task<List<CourtDay>> GetAllSlotsAsync(DateOnly date, CancellationToken ct)
     {
-        var courts = await db.Courts.AsNoTracking().Include(c => c.Venue).Include(c => c.PricingRules).ToListAsync(ct);
+        var courts = await db.Courts.AsNoTracking()
+            .Include(c => c.Venue).Include(c => c.PricingRules)
+            .Where(c => c.Venue.Status == VenueStatus.Approved).ToListAsync(ct);
         return await SlotsForAsync(courts, date, ct);
     }
 
@@ -84,6 +86,12 @@ public class BookingService(AppDbContext db, TimeProvider clock)
         // each wait on the other inside the exclusion constraint and end in a deadlock.
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM courts WHERE id = {courtId} FOR NO KEY UPDATE", ct);
 
+        // Also locks the venue against changes, so a suspension can't slip in between this check and the booking.
+        var open = await db.Database.SqlQuery<int>(
+            $"SELECT 1 AS value FROM venues v JOIN courts c ON c.venue_id = v.id WHERE c.id = {courtId} AND v.status = 'Approved' FOR SHARE OF v")
+            .ToListAsync(ct);
+        if (open.Count == 0) return new(null, BookingError.CourtNotFound);
+
         // Release unpaid holds on this slot. The constraint can't do it: it can't look at the clock.
         // Read the clock again, because this request may have waited for the lock.
         now = clock.GetUtcNow();
@@ -122,5 +130,5 @@ public class BookingService(AppDbContext db, TimeProvider clock)
         db.Courts.AsNoTracking()
             .Include(c => c.Venue)
             .Include(c => c.PricingRules)
-            .FirstOrDefaultAsync(c => c.Id == id, ct);
+            .FirstOrDefaultAsync(c => c.Id == id && c.Venue.Status == VenueStatus.Approved, ct);
 }

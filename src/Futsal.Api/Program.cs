@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Futsal.Api.Admin;
 using Futsal.Api.Auth;
 using Futsal.Api.Bookings;
 using Futsal.Api.Data;
 using Futsal.Api.Owners;
+using Futsal.Api.Places;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -18,12 +21,19 @@ builder.Services.AddDbContext<AppDbContext>((services, o) => o
     .UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
     .UseSnakeCaseNamingConvention());
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddMemoryCache(o => o.SizeLimit = 2000); // Remembered place searches.
+builder.Services.AddHttpClient<PlaceSearch>(http =>
+{
+    http.Timeout = TimeSpan.FromSeconds(6);
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("futsal-booking");
+});
 
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, null);
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(o =>
+    o.AddPolicy(AdminEndpoints.Policy, p => p.RequireClaim(SessionAuthHandler.AdminClaim, "true")));
 
 // Slows down password guessing: 10 tries a minute from one address.
 builder.Services.AddRateLimiter(o =>
@@ -35,6 +45,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(AuthEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    // Counted per account, because players on one Wi-Fi share an address.
+    o.AddPolicy(PlaceEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "nobody",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Browsers block a web page from calling an API on another address unless the API allows it.
@@ -47,14 +61,16 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
 var app = builder.Build();
 
 app.UseCors();
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter(); // After login, because some limits count per account.
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapAuthEndpoints();
 app.MapBookingEndpoints();
 app.MapOwnerEndpoints();
+app.MapAdminEndpoints();
+app.MapPlaceEndpoints();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -65,6 +81,12 @@ await using (var scope = app.Services.CreateAsyncScope())
             db,
             scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>(),
             scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow());
+
+    if (args is ["make-admin" or "remove-admin", var email])
+    {
+        Console.WriteLine(await AdminCommand.RunAsync(db, email, isAdmin: args[0] == "make-admin"));
+        return;
+    }
 }
 
 app.Run();

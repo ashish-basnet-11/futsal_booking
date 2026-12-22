@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { RequireLogin } from '@/components/require-login';
 import { TimeStepper } from '@/components/time-stepper';
 import { Txt } from '@/components/txt';
-import { Button, ErrorNote, Field, Loading, Page, SecondaryButton } from '@/components/ui';
+import { Button, ErrorNote, Field, Loading, Page, SecondaryButton, columns } from '@/components/ui';
 import {
   WEEKDAYS,
   addCourt,
@@ -17,14 +17,15 @@ import {
   type Weekday,
 } from '@/lib/api';
 import { parseRupees } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { colors, sticky, useWide } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
 /** Adds a court to the futsal given as `?venueId=`, or edits the court given as `?id=`. */
 export default function CourtFormScreen() {
+  const wide = useWide();
   const { id, venueId } = useLocalSearchParams<{ id?: string; venueId?: string }>();
   return (
-    <Page narrow>
+    <Page narrow={!wide}>
       <Txt variant="display">{id ? 'Edit court' : 'Add a court'}</Txt>
       <RequireLogin reason="Log in to manage your courts.">
         {(user) => <LoadCourt key={id ?? venueId} id={id} venueId={venueId} userId={user.id} />}
@@ -56,6 +57,7 @@ const toDraft = (rule: PricingRule): RuleDraft => ({
 
 function CourtForm({ venue, court }: { venue: OwnedVenue; court?: OwnedCourt }) {
   const router = useRouter();
+  const wide = useWide();
   const [name, setName] = useState(court?.name ?? '');
   const [price, setPrice] = useState(court ? String(court.basePricePaisa / 100) : '');
   const [rules, setRules] = useState(() => (court?.pricingRules ?? []).map(toDraft));
@@ -88,70 +90,83 @@ function CourtForm({ venue, court }: { venue: OwnedVenue; court?: OwnedCourt }) 
     }
   }
 
-  return (
-    <View style={styles.form}>
-      <Txt color={colors.muted}>{venue.name}</Txt>
-      <Field label="Court name" value={name} onChangeText={setName} maxLength={100} />
-      <Field label="Standard price for an hour (Rs)" value={price} onChangeText={setPrice} inputMode="numeric" maxLength={8} />
-
-      <View style={styles.rulesIntro}>
-        <Txt variant="heading">Special prices</Txt>
-        <Txt color={colors.muted}>
-          For evenings or Saturdays, for example. A price for one day wins over a price for every day.
-        </Txt>
-      </View>
-
-      {rules.map((rule, i) => (
-        <View key={rule.key} style={styles.rule}>
-          <View style={styles.days}>
-            {([null, ...WEEKDAYS] as const).map((day) => {
-              const active = rule.day === day;
-              return (
-                <Pressable
-                  key={day ?? 'all'}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Special price ${i + 1}: ${day ?? 'every day'}`}
-                  accessibilityState={{ selected: active }}
-                  aria-pressed={active}
-                  onPress={() => change(rule.key, { day })}
-                  style={[styles.day, active && styles.dayActive]}>
-                  <Txt variant="small" color={active ? colors.chalk : colors.ink}>{day?.slice(0, 3) ?? 'Every day'}</Txt>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View style={styles.times}>
-            <TimeStepper label="From" value={rule.startsAt} onChange={(startsAt) => change(rule.key, { startsAt })} />
-            <TimeStepper label="Until" value={rule.endsAt} onChange={(endsAt) => change(rule.key, { endsAt })} />
-          </View>
-          <Field
-            label="Price for an hour (Rs)"
-            value={rule.price}
-            onChangeText={(price) => change(rule.key, { price })}
-            inputMode="numeric"
-            maxLength={8}
-          />
-          <View style={styles.start}>
-            <SecondaryButton label="Remove" onPress={() => setRules((all) => all.filter((r) => r.key !== rule.key))} />
-          </View>
-        </View>
-      ))}
-
-      <View style={styles.start}>
-        <SecondaryButton
-          label="Add a special price"
-          onPress={() =>
-            setRules((all) => [
-              ...all,
-              { key: nextKey++, day: null, startsAt: '17:00:00', endsAt: venue.closesAt, price: '' },
-            ])
-          }
-        />
-      </View>
-
+  const finish = (
+    <>
       {error && <ErrorNote message={error} />}
       <Button label={saving ? 'Saving…' : court ? 'Save changes' : 'Add court'} busy={saving} onPress={save} />
       {court && <Txt color={colors.muted}>Bookings already made keep the price they were booked at.</Txt>}
+    </>
+  );
+
+  return (
+    <View style={[styles.form, wide && columns.row]}>
+      <View style={[styles.form, wide && [columns.side, sticky]]}>
+        <Txt color={colors.muted}>{venue.name}</Txt>
+        <Field label="Court name" value={name} onChangeText={setName} maxLength={100} />
+        <Field label="Standard price for an hour (Rs)" value={price} onChangeText={setPrice} inputMode="numeric" maxLength={8} />
+        {wide && finish}
+      </View>
+
+      <View style={[styles.form, wide && columns.main]}>
+        <View style={!wide && styles.rulesIntro}>
+          <Txt variant="heading">Special prices</Txt>
+          <Txt color={colors.muted}>
+            For evenings or Saturdays, for example. A price for one day wins over a price for every day.
+          </Txt>
+        </View>
+
+        {rules.map((rule, i) => (
+          <View key={rule.key} style={styles.rule}>
+            <View style={styles.days}>
+              {([null, ...WEEKDAYS] as const).map((day) => {
+                const active = rule.day === day;
+                return (
+                  <Pressable
+                    key={day ?? 'all'}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Special price ${i + 1}: ${day ?? 'every day'}`}
+                    accessibilityState={{ selected: active }}
+                    aria-pressed={active}
+                    onPress={() => change(rule.key, { day })}
+                    style={[styles.day, active && styles.dayActive]}>
+                    <Txt variant="small" color={active ? colors.chalk : colors.ink}>{day?.slice(0, 3) ?? 'Every day'}</Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={[styles.times, wide && styles.line]}>
+              <TimeStepper label="From" value={rule.startsAt} onChange={(startsAt) => change(rule.key, { startsAt })} />
+              <TimeStepper label="Until" value={rule.endsAt} onChange={(endsAt) => change(rule.key, { endsAt })} />
+              <View style={wide ? styles.price : styles.fullLine}>
+                <Field
+                  label="Price for an hour (Rs)"
+                  value={rule.price}
+                  onChangeText={(price) => change(rule.key, { price })}
+                  inputMode="numeric"
+                  maxLength={8}
+                />
+              </View>
+              <View style={[!wide && styles.fullLine, styles.start]}>
+                <SecondaryButton label="Remove" onPress={() => setRules((all) => all.filter((r) => r.key !== rule.key))} />
+              </View>
+            </View>
+          </View>
+        ))}
+
+        <View style={styles.start}>
+          <SecondaryButton
+            label="Add a special price"
+            onPress={() =>
+              setRules((all) => [
+                ...all,
+                { key: nextKey++, day: null, startsAt: '17:00:00', endsAt: venue.closesAt, price: '' },
+              ])
+            }
+          />
+        </View>
+
+      </View>
+      {!wide && finish}
     </View>
   );
 }
@@ -180,5 +195,8 @@ const styles = StyleSheet.create({
   },
   dayActive: { backgroundColor: colors.ink, borderColor: colors.ink },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  line: { alignItems: 'flex-end' },
+  fullLine: { width: '100%' },
+  price: { flexGrow: 1, flexBasis: 150 },
   start: { alignItems: 'flex-start' },
 });
