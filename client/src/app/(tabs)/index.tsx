@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { DateStrip } from '@/components/date-strip';
+import { WeekPicker } from '@/components/calendar';
 import { HourStrip } from '@/components/hour-strip';
 import { OfferDetails, type Choice } from '@/components/offer-details';
 import { OfferRow } from '@/components/offer-row';
@@ -101,7 +101,7 @@ export default function FindScreen() {
   const body = (
     <>
       {open && <PhotoStrip photoIds={open.venue.photoIds} name={open.venue.name} />}
-      <DateStrip dates={dates} selected={date} onSelect={chooseDate} />
+      <WeekPicker dates={dates} selected={date} onSelect={chooseDate} />
       {!open && (!days.data || hours.length > 0) && (
         <HourStrip hours={hours} selected={hour} onSelect={setPickedHour} />
       )}
