@@ -1,6 +1,6 @@
 # Project plan
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 ## The idea
 
@@ -13,6 +13,18 @@ This app lets the whole team pay their own share before the booking is confirmed
 4. If everyone pays in time, the booking is confirmed. If not, the slot is released and
    those who paid get their money back.
 5. If the team is short, they can open the lobby to nearby players: "need 2 more".
+
+## How it makes money
+
+- **Futsals pay a flat monthly fee.** Booking is free for players, and there is no cut of each booking.
+- The first 2 or 3 futsals get a free trial, in return for honest feedback.
+- **Each futsal connects its own Khalti or eSewa merchant account.** Players' money goes straight to the
+  futsal, so we never hold it or pay it out.
+- We collect the monthly fee ourselves at first, by QR or bank transfer. No billing code is needed yet.
+- Maybe later: a fee for new customers the app brings in, or paid top spots in the list.
+
+Why not a percentage: owners won't want to pay for regulars they already have, and could avoid it by taking
+bookings by phone. A flat fee gives them no reason to keep bookings out of the app.
 
 ## Progress
 
@@ -33,6 +45,8 @@ This app lets the whole team pay their own share before the booking is confirmed
   - [x] Owners block hours for phone and walk-in bookings
   - [ ] Block the same hour every week, for regular teams
   - [x] Players cancel a hold
+  - [x] Owners add photos, and admins can remove them
+  - [ ] Keep photos in online storage once the app is hosted
 - [ ] **4. Single payment** (after the design is finished)
 - [ ] **5. Split payment**
 - [ ] **6. Live lobby**
@@ -56,12 +70,16 @@ Each step works on its own, so there is always something to show.
 
 ### 4. Single payment
 - One person pays the full price. Start with one gateway in sandbox mode, on web first.
+- Each futsal has its own merchant account. Its secret keys stay on the server, encrypted, and are never
+  sent to the app.
+- A futsal without a connected account can't take online payments.
 - The server confirms every payment with the gateway. It never trusts the success page alone.
 - **Done when:** a paid hold becomes a confirmed booking, and the same payment confirmed twice
   counts only once.
 
 ### 5. Split payment
 - Add match lobbies, a share for each player, and a double-entry ledger.
+- The shares are paid into the futsal's account, so refunds for a team that doesn't fill up come from there too.
 - Shares must add up to the exact price. Rs 1,000 split 3 ways leaves paisa to assign.
 - **Done when:** tests cover every case in the table below.
 
@@ -92,6 +110,8 @@ These are the best parts to explain in an interview.
   overlapping bookings itself, Expo for one web and Android codebase.
 - **No blockchain here:** a court has one trusted owner, so a normal database fits better.
 - **Money is stored in whole paisa**, and times in UTC but shown in Nepal time.
+- **A monthly fee instead of a percentage**, with each futsal using its own merchant account. See
+  [How it makes money](#how-it-makes-money).
 - **An admin approves every futsal by hand**, because a visit proves more than an uploaded document.
 - **iOS is skipped for now**, because distributing there needs a paid Apple developer account.
 
@@ -123,9 +143,13 @@ The home screen works like a ride app: the map fills the screen, and a sheet ask
 
 ## Still to decide
 
-- What proof do paid futsals need? Perhaps business registration or PAN, and a payout account in the same name.
+- What proof do paid futsals need? Perhaps business registration or PAN, and a merchant account in the same name.
+- How much is the monthly fee? Ask owners before setting it.
+- How easily can a small futsal get a Khalti or eSewa merchant account, and what does it cost?
+- What happens when a futsal stops paying? Bookings already made should still count.
 - Which gateway comes first, Khalti or eSewa?
-- Do their sandboxes support refunds? If not, use in-app credit.
+- Can we refund through a futsal's own account, and do the sandboxes support it? In-app credit is harder when
+  each futsal holds its own money.
 - How long does a team get to pay? The current 10-minute hold is probably too short for 10 people.
 - What stops someone from blocking slots with lobbies that never fill? Perhaps the host pays first.
 - Can the host pay for the missing shares when time is nearly up?
@@ -133,6 +157,8 @@ The home screen works like a ride app: the map fills the screen, and a sheet ask
 ## Outside the code
 
 - [ ] Ask the staff at my usual futsal how they handle bookings, no-shows and advance payments.
+- [ ] Ask 3 nearby owners how they take bookings, how many hours stay empty, and what they'd pay to fill them.
+- [ ] Before charging anyone, ask an accountant about registering a business and tax.
 - [ ] surakshya-pay: tie the login proof to the user, then improve the README with a diagram,
       screenshots and a short screen recording.
 - [ ] Pin the four strongest projects on GitHub and add screenshots to each.
