@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { Cover } from '@/components/photos';
 import { RequireLogin } from '@/components/require-login';
 import { Txt } from '@/components/txt';
 import { Button, ErrorNote, Loading, Page, SecondaryButton, columns } from '@/components/ui';
@@ -41,11 +42,14 @@ function OwnedVenues({ user }: { user: User }) {
       {venues.map((venue, i) => (
         <View key={venue.id} style={[styles.venue, wide && columns.row, wide && i > 0 && styles.another]}>
           <View style={[styles.venue, wide && columns.side]}>
-            <View>
-              <Txt variant="display">{venue.name}</Txt>
-              <Txt color={colors.muted}>
-                {venue.address}, open {formatTime(venue.opensAt)} to {formatTime(venue.closesAt)}
-              </Txt>
+            <View style={styles.title}>
+              <Cover photoIds={venue.photoIds} />
+              <View style={styles.courtText}>
+                <Txt variant="display">{venue.name}</Txt>
+                <Txt color={colors.muted}>
+                  {venue.address}, open {formatTime(venue.opensAt)} to {formatTime(venue.closesAt)}
+                </Txt>
+              </View>
             </View>
             <Approval venue={venue} />
             <View style={styles.actions}>
@@ -54,7 +58,7 @@ function OwnedVenues({ user }: { user: User }) {
                 onPress={() => router.push({ pathname: '/owner/schedule/[id]', params: { id: venue.id } })}
               />
               <SecondaryButton
-                label="Edit details"
+                label={venue.photoIds.length > 0 ? 'Edit details' : 'Edit and add photos'}
                 onPress={() => router.push({ pathname: '/owner/venue', params: { id: venue.id } })}
               />
             </View>
@@ -120,6 +124,7 @@ function priceSummary({ basePricePaisa, pricingRules }: OwnedCourt) {
 const styles = StyleSheet.create({
   intro: { gap: 16, alignItems: 'flex-start' },
   venue: { gap: 20 },
+  title: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   approval: { gap: 4, padding: 16, borderRadius: 6, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.chalk },
   problem: { borderColor: colors.dangerPage, backgroundColor: colors.dangerPage },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },

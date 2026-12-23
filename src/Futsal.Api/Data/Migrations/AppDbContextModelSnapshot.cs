@@ -381,6 +381,34 @@ namespace Futsal.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Futsal.Api.Data.VenuePhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("VenueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venue_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_venue_photos");
+
+                    b.HasIndex("VenueId")
+                        .HasDatabaseName("ix_venue_photos_venue_id");
+
+                    b.ToTable("venue_photos", (string)null);
+                });
+
             modelBuilder.Entity("Futsal.Api.Data.VenueReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -522,6 +550,18 @@ namespace Futsal.Api.Data.Migrations
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("Futsal.Api.Data.VenuePhoto", b =>
+                {
+                    b.HasOne("Futsal.Api.Data.Venue", "Venue")
+                        .WithMany("Photos")
+                        .HasForeignKey("VenueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_venue_photos_venues_venue_id");
+
+                    b.Navigation("Venue");
+                });
+
             modelBuilder.Entity("Futsal.Api.Data.VenueReview", b =>
                 {
                     b.HasOne("Futsal.Api.Data.User", "Reviewer")
@@ -551,6 +591,8 @@ namespace Futsal.Api.Data.Migrations
             modelBuilder.Entity("Futsal.Api.Data.Venue", b =>
                 {
                     b.Navigation("Courts");
+
+                    b.Navigation("Photos");
                 });
 #pragma warning restore 612, 618
         }

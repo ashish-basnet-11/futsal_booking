@@ -62,15 +62,15 @@ const ARROW = 36;
 
 const styles = StyleSheet.create({
   strip: { flexGrow: 0 },
+  // One pixel larger than the row, or the edge of a covered item can show.
   arrow: {
     position: 'absolute',
-    top: 0,
-    bottom: 0,
+    top: -1,
+    bottom: -1,
     width: ARROW,
     justifyContent: 'center',
     backgroundColor: colors.page, // Covers the item that is cut off underneath.
   },
-  // One pixel further out, or the edge of a covered item can show.
   left: { left: -1, alignItems: 'flex-start', paddingLeft: 6 },
   right: { right: -1, alignItems: 'flex-end', paddingRight: 6 },
   pressed: { opacity: 0.8 },

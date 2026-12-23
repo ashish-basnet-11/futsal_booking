@@ -31,7 +31,7 @@ public static class AdminEndpoints
 
         admin.MapGet("/venues/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
         {
-            var venue = await db.Venues.AsNoTracking().Include(v => v.Owner).Include(v => v.Courts).FirstOrDefaultAsync(v => v.Id == id, ct);
+            var venue = await db.Venues.AsNoTracking().Include(v => v.Owner).Include(v => v.Courts).Include(v => v.Photos).FirstOrDefaultAsync(v => v.Id == id, ct);
             if (venue is null) return VenueNotFound();
 
             var history = await db.VenueReviews.Where(r => r.VenueId == id).OrderByDescending(r => r.CreatedAt).Select(r => new
@@ -56,6 +56,7 @@ public static class AdminEndpoints
                 venue.Id, venue.Name, venue.Address, venue.Latitude, venue.Longitude, venue.OpensAt, venue.ClosesAt,
                 venue.ContactPhone, venue.Status, venue.Revision, SubmittedAt = NepalTime.ToLocal(venue.SubmittedAt),
                 Owner = new { venue.Owner.Name, venue.Owner.Email, CreatedAt = NepalTime.ToLocal(venue.Owner.CreatedAt) },
+                PhotoIds = venue.Photos.OrderBy(p => p.Position).Select(p => p.Id),
                 Courts = venue.Courts.OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.BasePricePaisa }),
                 History = history.Select(r => new
                 {

@@ -6,6 +6,7 @@ import { DateStrip } from '@/components/date-strip';
 import { HourStrip } from '@/components/hour-strip';
 import { OfferDetails, type Choice } from '@/components/offer-details';
 import { OfferRow } from '@/components/offer-row';
+import { PhotoStrip } from '@/components/photos';
 import { Sheet, snapHeights, type Snap } from '@/components/sheet';
 import { Txt } from '@/components/txt';
 import { Button, ErrorNote, Loading, SecondaryButton } from '@/components/ui';
@@ -99,6 +100,7 @@ export default function FindScreen() {
 
   const body = (
     <>
+      {open && <PhotoStrip photoIds={open.venue.photoIds} name={open.venue.name} />}
       <DateStrip dates={dates} selected={date} onSelect={chooseDate} />
       {!open && (!days.data || hours.length > 0) && (
         <HourStrip hours={hours} selected={hour} onSelect={setPickedHour} />

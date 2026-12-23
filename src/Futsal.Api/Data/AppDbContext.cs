@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<VenueReview> VenueReviews => Set<VenueReview>();
+    public DbSet<VenuePhoto> VenuePhotos => Set<VenuePhoto>();
     public DbSet<Court> Courts => Set<Court>();
     public DbSet<PricingRule> PricingRules => Set<PricingRule>();
     public DbSet<Booking> Bookings => Set<Booking>();

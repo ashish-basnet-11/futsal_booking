@@ -2,11 +2,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { PhotoGrid, PhotoStrip } from '@/components/photos';
 import { PlacePicker } from '@/components/place-picker';
 import { RequireAdmin } from '@/components/require-admin';
 import { Txt } from '@/components/txt';
 import { Button, ErrorNote, Field, Loading, Page, SecondaryButton, columns } from '@/components/ui';
-import { getVenueForReview, placePin, reviewVenue, type VenueForReview, type VenueStatus } from '@/lib/api';
+import { getVenueForReview, placePin, removePhotoAsAdmin, reviewVenue, type VenueForReview, type VenueStatus } from '@/lib/api';
 import { formatDate, formatRupees, formatTime } from '@/lib/format';
 import { placeOf, type Place } from '@/lib/futsals';
 import { colors, sticky, useWide } from '@/lib/theme';
@@ -130,6 +131,8 @@ function Review({ venue, onChanged }: { venue: VenueForReview; onChanged: () => 
           </Detail>
         </View>
 
+        <Photos venue={venue} onChanged={onChanged} />
+
         <View style={styles.actions}>
           {pinned ? (
             <SecondaryButton
@@ -173,6 +176,41 @@ function Review({ venue, onChanged }: { venue: VenueForReview; onChanged: () => 
         )}
       </View>
       {wide && <View style={[styles.side, sticky]}>{decision}</View>}
+    </View>
+  );
+}
+
+/** Shown like players see them, until the admin wants to take one down. */
+function Photos({ venue, onChanged }: { venue: VenueForReview; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(id: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await removePhotoAsAdmin(id);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  }
+
+  if (venue.photoIds.length === 0) return <Txt color={colors.muted}>No photos yet.</Txt>;
+  return (
+    <View style={styles.photos}>
+      {editing ? (
+        <PhotoGrid photoIds={venue.photoIds} busy={busy} onRemove={remove} />
+      ) : (
+        <PhotoStrip photoIds={venue.photoIds} name={venue.name} />
+      )}
+      {error && <ErrorNote message={error} />}
+      <View style={styles.actions}>
+        <SecondaryButton label={editing ? 'Done' : 'Remove a photo'} onPress={() => setEditing(!editing)} />
+      </View>
     </View>
   );
 }
@@ -222,6 +260,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   facts: { gap: 20 },
+  photos: { gap: 12 },
   side: { width: 400 },
   panel: { padding: 20, borderWidth: 1, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.chalk },
   warning: { gap: 4, padding: 16, borderRadius: 6, backgroundColor: colors.dangerPage },

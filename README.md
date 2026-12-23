@@ -84,6 +84,10 @@ Expo Go doesn't include MapLibre. "Near me" works out distances on the device an
 | GET | `/places?q=royal futsal` | Look up a place in Nepal by name (login needed) |
 | GET, POST | `/owner/venues` | Your futsals, or list a new one |
 | PUT | `/owner/venues/{id}` | Change its name, address, map pin or hours |
+| POST | `/owner/venues/{id}/photos` | Add a photo: the request body is the JPEG, PNG or WebP file |
+| PUT | `/owner/venues/{id}/photos` | Put its photos in order, the cover first: `{ "photoIds": [...] }` |
+| DELETE | `/owner/photos/{id}` | Remove a photo |
+| GET | `/photos/{id}/small` or `/large` | The photo itself |
 | POST | `/owner/venues/{id}/courts` | Add a court with its prices |
 | PUT | `/owner/courts/{id}` | Change a court and its prices |
 | GET | `/owner/venues/{id}/schedule?date=2026-01-31` | Who has booked that day, and which hours are free |
@@ -93,6 +97,7 @@ Expo Go doesn't include MapLibre. "Near me" works out distances on the device an
 | GET | `/admin/venues/{id}` | One futsal with its owner, past decisions and look-alikes |
 | PUT | `/admin/venues/{id}/pin` | Place or move its map pin |
 | POST | `/admin/venues/{id}/review` | Approve, reject or suspend it |
+| DELETE | `/admin/photos/{id}` | Take down a photo |
 
 Any account can list a futsal, which makes it an owner account. Owners only reach their own futsals:
 anyone else's answers "not found".
@@ -112,6 +117,15 @@ Admin rights are only given on the server, never in the app. Create an account f
     ./dev run --project src/Futsal.Api -- make-admin you@example.com
 
 `remove-admin` takes them away again. In development, `admin@example.com` is a sample admin.
+
+## How photos are kept
+
+1. A futsal can have 5 photos of up to 15 MB each. New ones show straight away, and admins can remove them.
+2. The API reads the picture and saves two new, smaller JPEGs. The original isn't kept, and hidden details
+   such as where it was taken are never copied.
+3. The files are in the folder set by `Photos__Folder`, which is `data/photos` in development. Many free hosts
+   wipe their disk on every restart. For those, write another `IPhotoStore` that uses online storage.
+4. Back up that folder together with the database, because the database only knows the photos' ids.
 
 ## How login works
 

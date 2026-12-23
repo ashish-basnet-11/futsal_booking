@@ -27,6 +27,7 @@ public static class BookingEndpoints
             await db.Venues.Where(v => v.Status == VenueStatus.Approved && v.Courts.Any()).OrderBy(v => v.Name).Select(v => new
             {
                 v.Id, v.Name, v.Address, v.Latitude, v.Longitude, v.OpensAt, v.ClosesAt,
+                PhotoIds = v.Photos.OrderBy(p => p.Position).Select(p => p.Id),
                 Courts = v.Courts.OrderBy(c => c.Name).Select(c => new { c.Id, c.Name, c.BasePricePaisa }),
             }).ToListAsync(ct));
 

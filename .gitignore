@@ -1,6 +1,7 @@
 bin/
 obj/
 .cache/
+/data/
 .vs/
 .idea/
 *.user

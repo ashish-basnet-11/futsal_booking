@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Cover } from '@/components/photos';
 import { Txt } from '@/components/txt';
 import { formatRupees, formatTime } from '@/lib/format';
 import { formatDistance, type Offer } from '@/lib/futsals';
@@ -12,6 +13,7 @@ export function OfferRow({ offer, hour, onPress }: { offer: Offer; hour: number 
   const dearest = matches.at(-1)?.slot.pricePaisa;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <Cover photoIds={venue.photoIds} />
       <View style={styles.about}>
         <Txt variant="figure">{venue.name}</Txt>
         <Txt variant="small" color={colors.muted}>
@@ -47,7 +49,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 14,
     paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: colors.line,

@@ -6,6 +6,7 @@ using Futsal.Api.Auth;
 using Futsal.Api.Bookings;
 using Futsal.Api.Data;
 using Futsal.Api.Owners;
+using Futsal.Api.Photos;
 using Futsal.Api.Places;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -21,6 +22,7 @@ builder.Services.AddDbContext<AppDbContext>((services, o) => o
     .UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
     .UseSnakeCaseNamingConvention());
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddSingleton<IPhotoStore, FolderPhotoStore>();
 builder.Services.AddMemoryCache(o => o.SizeLimit = 2000); // Remembered place searches.
 builder.Services.AddHttpClient<PlaceSearch>(http =>
 {
@@ -49,6 +51,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(PlaceEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "nobody",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(PhotoEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "nobody",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Browsers block a web page from calling an API on another address unless the API allows it.
@@ -71,6 +76,7 @@ app.MapBookingEndpoints();
 app.MapOwnerEndpoints();
 app.MapAdminEndpoints();
 app.MapPlaceEndpoints();
+app.MapPhotoEndpoints();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

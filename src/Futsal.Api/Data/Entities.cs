@@ -60,6 +60,17 @@ public class Venue
     public TimeOnly ClosesAt { get; set; }
 
     public List<Court> Courts { get; set; } = [];
+    public List<VenuePhoto> Photos { get; set; } = [];
+}
+
+/// <summary>The files are in the photo store, named after the id. The photo with the lowest position is the cover.</summary>
+public class VenuePhoto
+{
+    public Guid Id { get; set; }
+    public Guid VenueId { get; set; }
+    public Venue Venue { get; set; } = null!;
+    public int Position { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>One decision about a venue, with a copy of what was decided on. Never edited or deleted.</summary>

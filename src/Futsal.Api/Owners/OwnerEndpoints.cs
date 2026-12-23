@@ -27,6 +27,7 @@ public static class OwnerEndpoints
             return await db.Venues.Where(v => v.OwnerId == userId).OrderBy(v => v.Name).Select(v => new
             {
                 v.Id, v.Name, v.Address, v.ContactPhone, v.Status, v.StatusReason, v.Revision, v.Latitude, v.Longitude, v.OpensAt, v.ClosesAt,
+                PhotoIds = v.Photos.OrderBy(p => p.Position).Select(p => p.Id),
                 Courts = v.Courts.OrderBy(c => c.Name).Select(c => new
                 {
                     c.Id, c.Name, c.BasePricePaisa,

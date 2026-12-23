@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { PhotoEditor } from '@/components/photo-editor';
 import { PlacePicker } from '@/components/place-picker';
 import { RequireLogin } from '@/components/require-login';
 import { TimeStepper } from '@/components/time-stepper';
@@ -32,7 +33,13 @@ function EditVenue({ id, userId }: { id: string; userId: string }) {
   if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!data) return <Loading />;
   const venue = data.find((v) => v.id === id);
-  return venue ? <VenueForm venue={venue} /> : <ErrorNote message="Futsal not found." />;
+  if (!venue) return <ErrorNote message="Futsal not found." />;
+  return (
+    <>
+      <PhotoEditor venue={venue} />
+      <VenueForm venue={venue} />
+    </>
+  );
 }
 
 function VenueForm({ venue }: { venue?: OwnedVenue }) {

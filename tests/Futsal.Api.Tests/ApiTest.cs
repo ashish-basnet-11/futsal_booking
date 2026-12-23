@@ -25,6 +25,7 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
     protected readonly TestClock Clock = new(now);
     protected WebApplicationFactory<Program> App = null!;
     protected HttpClient Http = null!;
+    protected readonly string PhotoFolder = Path.Combine(Path.GetTempPath(), $"futsal-photos-{Guid.NewGuid():N}");
 
     /// <summary>For tests that replace a service, for example one that would use the internet.</summary>
     protected virtual void Configure(IServiceCollection services) { }
@@ -36,6 +37,7 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
         {
             host.UseEnvironment("Development");
             host.UseSetting("ConnectionStrings:Default", connection);
+            host.UseSetting("Photos:Folder", PhotoFolder);
             host.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock)));
             host.ConfigureServices(Configure);
         });
@@ -47,6 +49,7 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
     {
         await WithDb(db => db.Database.EnsureDeletedAsync());
         await App.DisposeAsync();
+        if (Directory.Exists(PhotoFolder)) Directory.Delete(PhotoFolder, recursive: true);
     }
 
     protected HttpClient NewClient(bool cookies = false) =>

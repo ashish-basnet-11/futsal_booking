@@ -10,6 +10,8 @@ export type Venue = {
   longitude: number | null;
   opensAt: string;
   closesAt: string;
+  /** The first one is the cover. */
+  photoIds: string[];
   courts: Court[];
 };
 export type Slot = { startsAt: string; endsAt: string; pricePaisa: number; available: boolean };
@@ -33,13 +35,14 @@ export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday',
 export type Weekday = (typeof WEEKDAYS)[number];
 /** A price that replaces the standard one at certain times. A null day means every day. */
 export type PricingRule = { day: Weekday | null; startsAt: string; endsAt: string; pricePaisa: number };
-export type VenueDetails = Omit<Venue, 'id' | 'courts'> & { contactPhone: string | null };
+export type VenueDetails = Omit<Venue, 'id' | 'courts' | 'photoIds'> & { contactPhone: string | null };
 /** Players only see approved futsals. */
 export type VenueStatus = 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
 export type CourtDetails = { name: string; basePricePaisa: number; pricingRules: PricingRule[] };
 export type OwnedCourt = CourtDetails & { id: string };
 export type OwnedVenue = VenueDetails & {
   id: string;
+  photoIds: string[];
   courts: OwnedCourt[];
   status: VenueStatus;
   statusReason: string | null;
@@ -132,7 +135,7 @@ export function onLoggedOut(callback: () => void) {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  if (init?.body) headers.set('Content-Type', 'application/json');
+  if (init?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let response: Response;
@@ -199,6 +202,29 @@ export const addCourt = (venueId: string, court: CourtDetails) =>
 
 export const updateCourt = (id: string, court: CourtDetails) =>
   request<void>(`/owner/courts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(court) });
+
+export const MAX_PHOTOS = 5;
+const MAX_PHOTO_MB = 15;
+
+export const photoUrl = (id: string, size: 'small' | 'large') => `${API_URL}/photos/${id}/${size}`;
+
+export async function addPhoto(venueId: string, photo: Blob) {
+  // The server checks this too, but only once part of the photo has been sent.
+  if (photo.size > MAX_PHOTO_MB * 1024 * 1024) throw new ApiError(`That photo is over ${MAX_PHOTO_MB} MB. Choose a smaller one.`, 413);
+  return request<{ id: string }>(`/owner/venues/${encodeURIComponent(venueId)}/photos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: photo,
+  });
+}
+
+/** Needs every photo of the futsal, in the new order. */
+export const arrangePhotos = (venueId: string, photoIds: string[]) =>
+  request<void>(`/owner/venues/${encodeURIComponent(venueId)}/photos`, { method: 'PUT', body: JSON.stringify({ photoIds }) });
+
+export const removePhoto = (id: string) => request<void>(`/owner/photos/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const removePhotoAsAdmin = (id: string) => request<void>(`/admin/photos/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export const getSchedule = (venueId: string, date: string, signal?: AbortSignal) =>
   request<CourtSchedule[]>(`/owner/venues/${encodeURIComponent(venueId)}/schedule?date=${date}`, { signal });
