@@ -30,6 +30,9 @@ export type Booking = {
   payAtVenue: boolean;
   /** Paid, but the hour couldn't be kept. */
   refundDue: boolean;
+  /** Where the futsal is, for directions. */
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type User = { id: string; name: string; email: string; role: 'Player' | 'Owner'; isAdmin: boolean; phone: string | null };

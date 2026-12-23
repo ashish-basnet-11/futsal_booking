@@ -12,14 +12,16 @@ public record PayAtVenueRequest(string? Phone);
 
 public record BookingView(
     Guid Id, Guid CourtId, string CourtName, string VenueName, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
-    BookingStatus Status, DateTimeOffset? HoldExpiresAt, int PricePaisa, bool PayAtVenue, bool RefundDue)
+    BookingStatus Status, DateTimeOffset? HoldExpiresAt, int PricePaisa, bool PayAtVenue, bool RefundDue,
+    double? Latitude, double? Longitude)
 {
     /// <summary>The booking's Court and Venue must already be loaded.</summary>
     public static BookingView From(Booking b, DateTimeOffset now, bool refundDue = false) => new(
         b.Id, b.CourtId, b.Court.Name, b.Court.Venue.Name, NepalTime.ToLocal(b.StartsAt), NepalTime.ToLocal(b.EndsAt),
         b.Status == BookingStatus.Held && b.HoldExpiresAt <= now ? BookingStatus.Expired : b.Status,
         b.HoldExpiresAt is { } hold ? NepalTime.ToLocal(hold) : null,
-        b.PricePaisa, b.PayAtVenue, refundDue);
+        b.PricePaisa, b.PayAtVenue, refundDue,
+        b.Court.Venue.Latitude, b.Court.Venue.Longitude);
 }
 
 public static class BookingEndpoints

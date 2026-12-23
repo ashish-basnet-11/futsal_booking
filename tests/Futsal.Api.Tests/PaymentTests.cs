@@ -49,6 +49,8 @@ public class PaymentTests() : ApiTest(NepalTime.At(new DateOnly(2026, 1, 5), new
 
         Clock.Now += TimeSpan.FromHours(3);
         Assert.Equal(("Confirmed", true), await Mine(player, id));
+        var booked = Assert.Single((await player.GetFromJsonAsync<List<JsonElement>>("/bookings/mine"))!);
+        Assert.Equal((27.7050, 85.3220), (booked.GetProperty("latitude").GetDouble(), booked.GetProperty("longitude").GetDouble())); // for directions
         Assert.Equal(HttpStatusCode.Conflict, (await Book(await LoggedIn(PlayerB), 18)).StatusCode);
     }
 

@@ -7,6 +7,7 @@ import { Status } from '@/components/status';
 import { Txt } from '@/components/txt';
 import { Button, ErrorNote, Loading, Page, TextButton } from '@/components/ui';
 import { cancelHold, getMyBookings, type Booking, type User } from '@/lib/api';
+import { hasDirections, openDirections } from '@/lib/directions';
 import { dateParts, formatCountdown, formatRupees, formatTime, formatTimeRange } from '@/lib/format';
 import { colors, useWide } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
@@ -72,9 +73,9 @@ function MyBookings({ user }: { user: User }) {
   );
 }
 
-/** One line of the fixture list: the date, then the match. */
 const OVER: Record<string, string> = { Cancelled: 'Cancelled', Declined: 'Declined by the futsal', Expired: 'Hold ran out' };
 
+/** One line of the fixture list: the date, then the match. Earlier bookings have no `onCancel`, and no buttons. */
 function BookingRow({ booking, busy, onCancel }: { booking: Booking; busy?: boolean; onCancel?: () => void }) {
   const router = useRouter();
   const wide = useWide();
@@ -116,6 +117,11 @@ function BookingRow({ booking, busy, onCancel }: { booking: Booking; busy?: bool
           <Status>
             {booking.refundDue ? 'Refund on its way' : booking.payAtVenue && booking.status !== 'Declined' && booking.status !== 'Cancelled' ? 'No answer in time' : (OVER[booking.status] ?? OVER.Expired)}
           </Status>
+        )}
+        {onCancel && hasDirections(booking) && (
+          <View style={styles.actions}>
+            <TextButton label="Get directions" hint={`Get directions to ${booking.venueName}`} onPress={() => openDirections(booking)} />
+          </View>
         )}
         {holding && onCancel && (
           <View style={styles.actions}>

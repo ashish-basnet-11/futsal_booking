@@ -16,6 +16,7 @@ import {
   type Gateway,
   type User,
 } from '@/lib/api';
+import { hasDirections, openDirections } from '@/lib/directions';
 import { formatCountdown, formatDate, formatRupees, formatTime, formatTimeRange } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { colors, useWide } from '@/lib/theme';
@@ -136,7 +137,10 @@ function Checkout({ booking, gateways, test, payment, onStarted, onChanged }: Ch
               {outcome.again ? (
                 <Button label="Choose another hour" onPress={() => router.dismissTo('/')} />
               ) : (
-                <Button label="See my bookings" onPress={toBookings} />
+                <View style={styles.buttons}>
+                  <Button label="See my bookings" onPress={toBookings} />
+                  {hasDirections(booking) && <SecondaryButton label="Get directions" onPress={() => openDirections(booking)} />}
+                </View>
               )}
             </View>
           )}
