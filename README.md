@@ -85,7 +85,9 @@ Expo Go doesn't include MapLibre. "Near me" works out distances on the device an
 | PUT | `/owner/venues/{id}` | Change its name, address, map pin or hours |
 | POST | `/owner/venues/{id}/courts` | Add a court with its prices |
 | PUT | `/owner/courts/{id}` | Change a court and its prices |
-| GET | `/owner/venues/{id}/schedule?date=2026-01-31` | Who has booked that day |
+| GET | `/owner/venues/{id}/schedule?date=2026-01-31` | Who has booked that day, and which hours are free |
+| POST | `/owner/venues/{id}/blocks` | Take hours off sale, for phone bookings or a closed court |
+| DELETE | `/owner/blocks/{id}` | Put a blocked hour back on sale |
 | GET | `/admin/venues?status=Pending` | Futsals to review (admins only) |
 | GET | `/admin/venues/{id}` | One futsal with its owner, past decisions and look-alikes |
 | PUT | `/admin/venues/{id}/pin` | Place or move its map pin |
@@ -121,7 +123,8 @@ Admin rights are only given on the server, never in the app. Create an account f
 
 ## How double booking is prevented
 
-1. A Postgres exclusion constraint (`ex_bookings_no_overlap`) rejects overlapping active bookings on a court.
+1. A Postgres exclusion constraint (`ex_bookings_no_overlap`) rejects overlapping active bookings on a court,
+   and the hours an owner blocked.
 2. Booking requests lock the court's row first, so simultaneous requests queue instead of deadlocking.
 3. Unpaid holds expire after 10 minutes. Expired holds are released when someone next books that slot.
 

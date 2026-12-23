@@ -26,7 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     protected override void OnModelCreating(ModelBuilder model)
     {
         // Lets the no-double-booking constraint combine "same court" with "overlapping time".
-        // The constraint itself is raw SQL in the first migration; EF has no API for it.
+        // The constraint itself is raw SQL in the AddBlockedHours migration; EF has no API for it.
         model.HasPostgresExtension("btree_gist");
 
         model.Entity<User>().HasIndex(u => u.Email).IsUnique();
@@ -79,6 +79,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             {
                 t.HasCheckConstraint("ck_bookings_times", "starts_at < ends_at");
                 t.HasCheckConstraint("ck_bookings_hold", "status <> 'Held' OR hold_expires_at IS NOT NULL");
+                t.HasCheckConstraint("ck_bookings_player", "(player_id IS NULL) = (status = 'Blocked')");
             });
         });
 

@@ -4,7 +4,8 @@ public enum UserRole { Player, Owner }
 
 /// <summary>Only approved venues can be seen and booked. Suspended ones keep the bookings they already have.</summary>
 public enum VenueStatus { Pending, Approved, Rejected, Suspended }
-public enum BookingStatus { Held, Confirmed, Cancelled, Expired }
+/// <summary>Blocked hours were taken by the owner, for a phone booking or because the court is closed.</summary>
+public enum BookingStatus { Held, Confirmed, Cancelled, Expired, Blocked }
 public enum PaymentGateway { Khalti, Esewa }
 public enum PaymentStatus { Initiated, Completed, Failed, Refunded }
 
@@ -115,8 +116,9 @@ public class Booking
     public Guid Id { get; set; }
     public Guid CourtId { get; set; }
     public Court Court { get; set; } = null!;
-    public Guid PlayerId { get; set; }
-    public User Player { get; set; } = null!;
+    public Guid? PlayerId { get; set; } // Only empty for blocked hours.
+    public User? Player { get; set; }
+    public string? Note { get; set; } // The owner's own words about a blocked hour. Players never see it.
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }
     public BookingStatus Status { get; set; }

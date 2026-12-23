@@ -30,7 +30,8 @@ This app lets the whole team pay their own share before the booking is confirmed
   - [x] Futsals wait for an admin's approval before players see them
   - [x] Owners find their place by searching, and an admin can place the pin for them
   - [ ] Paste a Google Maps link instead, if owners ask for it
-  - [ ] Owners block hours for phone and walk-in bookings
+  - [x] Owners block hours for phone and walk-in bookings
+  - [ ] Block the same hour every week, for regular teams
   - [ ] Players cancel a hold
 - [ ] **4. Single payment** (after the design is finished)
 - [ ] **5. Split payment**
@@ -47,8 +48,8 @@ Each step works on its own, so there is always something to show.
   token in SecureStore. The `X-User-Id` header and the Player A/B switch are gone.
 - Done: any account can list a futsal, which makes it an owner. Owners manage courts, hours and
   prices, and see the day's bookings.
-- Later: owners block slots for phone and walk-in bookings, and close a court or a day. Without this,
-  a slot sold over the phone still looks free online.
+- Done: owners block hours for phone and walk-in bookings, or a whole day. Blocks are rows in the bookings
+  table, so the same database rule stops them from overlapping a player's booking.
 - Later: opening past midnight. Closing time can be 11:30 PM at the latest for now.
 - Later: forgotten passwords and confirming email addresses. Both need an email service.
 - **Done when:** nobody can book, or see bookings, as someone else.

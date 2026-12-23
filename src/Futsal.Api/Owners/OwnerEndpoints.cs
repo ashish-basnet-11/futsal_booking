@@ -116,7 +116,7 @@ public static class OwnerEndpoints
         });
 
         owner.MapGet("/venues/{id:guid}/schedule", async (
-            Guid id, DateOnly date, ClaimsPrincipal me, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+            Guid id, DateOnly date, ClaimsPrincipal me, BookingService service, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow();
             var today = NepalTime.DateOf(now);
@@ -129,12 +129,13 @@ public static class OwnerEndpoints
             var from = NepalTime.At(date, TimeOnly.MinValue).ToUniversalTime();
             var to = NepalTime.At(date.AddDays(1), TimeOnly.MinValue).ToUniversalTime();
 
-            var courts = await db.Courts.Where(c => c.VenueId == id).OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToListAsync(ct);
+            var courts = await db.Courts.AsNoTracking().Include(c => c.Venue).Include(c => c.PricingRules)
+                .Where(c => c.VenueId == id).OrderBy(c => c.Name).ToListAsync(ct);
             var bookings = await db.Bookings
                 .Where(b => b.Court.VenueId == id && b.StartsAt >= from && b.StartsAt < to)
-                .Where(b => b.Status == BookingStatus.Confirmed || (b.Status == BookingStatus.Held && b.HoldExpiresAt > now))
+                .Where(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Blocked || (b.Status == BookingStatus.Held && b.HoldExpiresAt > now))
                 .OrderBy(b => b.StartsAt)
-                .Select(b => new { b.Id, b.CourtId, b.StartsAt, b.EndsAt, b.Status, b.PricePaisa, PlayerName = b.Player.Name })
+                .Select(b => new { b.Id, b.CourtId, b.StartsAt, b.EndsAt, b.Status, b.PricePaisa, b.Note, PlayerName = b.Player != null ? b.Player.Name : null })
                 .ToListAsync(ct);
 
             return Results.Ok(courts.Select(c => new
@@ -143,9 +144,38 @@ public static class OwnerEndpoints
                 Bookings = bookings.Where(b => b.CourtId == c.Id).Select(b => new
                 {
                     b.Id, StartsAt = NepalTime.ToLocal(b.StartsAt), EndsAt = NepalTime.ToLocal(b.EndsAt),
-                    b.Status, b.PricePaisa, b.PlayerName,
+                    b.Status, b.PricePaisa, b.PlayerName, b.Note,
                 }),
+                // The hours that can still be blocked.
+                FreeSlots = !service.IsBookableDate(date) ? [] : SlotPlanner.SlotsFor(c, date)
+                    .Where(s => s.EndsAt > now && !bookings.Any(b => b.CourtId == c.Id && b.StartsAt < s.EndsAt && b.EndsAt > s.StartsAt)),
             }));
+        });
+
+        owner.MapPost("/venues/{id:guid}/blocks", async (
+            Guid id, ClaimsPrincipal me, BlockRequest request, BookingService bookings, AppDbContext db, CancellationToken ct) =>
+        {
+            if (request.Problem() is { } problem) return Invalid(problem);
+
+            var userId = me.UserId();
+            if (!await db.Venues.AnyAsync(v => v.Id == id && v.OwnerId == userId, ct)) return VenueNotFound();
+
+            var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+            return await bookings.BlockAsync(id, request.Hours!.Select(h => (h.CourtId, h.StartsAt)), note, ct) switch
+            {
+                null => Results.StatusCode(201),
+                BookingError.CourtNotFound => Results.Problem("Court not found.", statusCode: 404),
+                BookingError.InvalidSlot => Invalid("One of those hours is over, or the futsal is closed then."),
+                _ => Results.Problem("One of those hours was just taken, so nothing was blocked. Check the day and try again.", statusCode: 409),
+            };
+        });
+
+        owner.MapDelete("/blocks/{id:guid}", async (Guid id, ClaimsPrincipal me, AppDbContext db, CancellationToken ct) =>
+        {
+            var userId = me.UserId();
+            var opened = await db.Bookings
+                .Where(b => b.Id == id && b.Status == BookingStatus.Blocked && b.Court.Venue.OwnerId == userId).ExecuteDeleteAsync(ct);
+            return opened == 0 ? Results.Problem("That hour isn't blocked any more.", statusCode: 404) : Results.NoContent();
         });
     }
 

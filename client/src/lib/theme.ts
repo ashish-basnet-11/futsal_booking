@@ -34,6 +34,5 @@ export const useWide = () => useWindowDimensions().width >= 900;
 const web = (style: object): ViewStyle | undefined => (Platform.OS === 'web' ? style : undefined);
 /** Always leaves room for the scroll bar, so centred content lines up on every page. */
 export const steadyScroll = web({ scrollbarGutter: 'stable' });
-export const thinScroll = web({ scrollbarWidth: 'thin' });
 /** Stays in view while the column beside it scrolls. */
 export const sticky = web({ position: 'sticky', top: 24 });

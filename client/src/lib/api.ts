@@ -50,11 +50,15 @@ export type ScheduledBooking = {
   id: string;
   startsAt: string;
   endsAt: string;
-  status: 'Held' | 'Confirmed';
+  /** Blocked hours were taken by the owner, so they have no player and no price. */
+  status: 'Held' | 'Confirmed' | 'Blocked';
   pricePaisa: number;
-  playerName: string;
+  playerName: string | null;
+  note: string | null;
 };
-export type CourtSchedule = { id: string; name: string; bookings: ScheduledBooking[] };
+export type FreeSlot = Omit<Slot, 'available'>;
+export type HourToBlock = { courtId: string; startsAt: string };
+export type CourtSchedule = { id: string; name: string; bookings: ScheduledBooking[]; freeSlots: FreeSlot[] };
 
 export type VenueToReview = { id: string; name: string; address: string; submittedAt: string; ownerName: string };
 export type VenueReview = {
@@ -148,7 +152,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       response.status,
     );
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  // Some answers are only a status, without a body.
+  const text = await response.text();
+  return text ? JSON.parse(text) : (undefined as T);
 }
 
 export const getMe = () => request<User>('/auth/me');
@@ -193,6 +199,12 @@ export const updateCourt = (id: string, court: CourtDetails) =>
 
 export const getSchedule = (venueId: string, date: string, signal?: AbortSignal) =>
   request<CourtSchedule[]>(`/owner/venues/${encodeURIComponent(venueId)}/schedule?date=${date}`, { signal });
+
+export const blockHours = (venueId: string, hours: HourToBlock[], note: string) =>
+  request<void>(`/owner/venues/${encodeURIComponent(venueId)}/blocks`, { method: 'POST', body: JSON.stringify({ hours, note }) });
+
+export const openHour = (blockId: string) =>
+  request<void>(`/owner/blocks/${encodeURIComponent(blockId)}`, { method: 'DELETE' });
 
 export const getVenuesToReview = (status: VenueStatus, signal?: AbortSignal) =>
   request<VenueToReview[]>(`/admin/venues?status=${status}`, { signal });

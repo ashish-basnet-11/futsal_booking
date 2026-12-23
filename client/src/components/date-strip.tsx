@@ -1,14 +1,14 @@
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
+import { Strip } from '@/components/strip';
 import { Txt } from '@/components/txt';
 import { dateParts, formatDate } from '@/lib/format';
-import { colors, thinScroll, useWide } from '@/lib/theme';
+import { colors } from '@/lib/theme';
 
 /** A row of days to choose from. The first date must be today. */
 export function DateStrip(props: { dates: string[]; selected: string; onSelect: (date: string) => void }) {
-  const wide = useWide(); // A mouse needs the scroll bar.
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={wide} style={[styles.strip, thinScroll]} contentContainerStyle={styles.dates}>
+    <Strip label="days" gap={4}>
       {props.dates.map((date, i) => {
         const { weekday, day, month } = dateParts(date);
         const active = date === props.selected;
@@ -29,13 +29,11 @@ export function DateStrip(props: { dates: string[]; selected: string; onSelect: 
           </Pressable>
         );
       })}
-    </ScrollView>
+    </Strip>
   );
 }
 
 const styles = StyleSheet.create({
-  strip: { flexGrow: 0 },
-  dates: { gap: 4 },
   date: { width: 58, paddingVertical: 8, borderRadius: 6, alignItems: 'center' },
   active: { backgroundColor: colors.ink },
   day: { fontSize: 28, lineHeight: 30 },
