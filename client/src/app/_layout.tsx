@@ -33,6 +33,7 @@ export default function RootLayout() {
         }}>
         <Stack.Screen name="(tabs)" options={{ title: 'Futsal Booking', headerShown: false }} />
         <Stack.Screen name="court/[id]" options={{ title: 'Book a court' }} />
+        <Stack.Screen name="pay/[id]" options={{ title: 'Finish your booking' }} />
         <Stack.Screen name="owner/venue" options={{ title: 'Futsal details' }} />
         <Stack.Screen name="owner/court" options={{ title: 'Court and prices' }} />
         <Stack.Screen name="owner/schedule/[id]" options={{ title: 'Bookings by day' }} />

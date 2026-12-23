@@ -23,12 +23,16 @@ export type Booking = {
   venueName: string;
   startsAt: string;
   endsAt: string;
-  status: 'Held' | 'Confirmed' | 'Cancelled' | 'Expired';
+  status: 'Held' | 'Confirmed' | 'Cancelled' | 'Expired' | 'Declined';
   holdExpiresAt: string | null;
   pricePaisa: number;
+  /** While held, the futsal still has to accept. */
+  payAtVenue: boolean;
+  /** Paid, but the hour couldn't be kept. */
+  refundDue: boolean;
 };
 
-export type User = { id: string; name: string; email: string; role: 'Player' | 'Owner'; isAdmin: boolean };
+export type User = { id: string; name: string; email: string; role: 'Player' | 'Owner'; isAdmin: boolean; phone: string | null };
 export type Login = { user: User; token: string | null };
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
@@ -57,7 +61,33 @@ export type ScheduledBooking = {
   status: 'Held' | 'Confirmed' | 'Blocked';
   pricePaisa: number;
   playerName: string | null;
+  /** Only for players who pay at the futsal. */
+  playerPhone: string | null;
+  payAtVenue: boolean;
   note: string | null;
+};
+export type BookingRequest = {
+  id: string;
+  venueName: string;
+  courtName: string;
+  startsAt: string;
+  endsAt: string;
+  pricePaisa: number;
+  answerBy: string;
+  playerName: string;
+  playerPhone: string | null;
+};
+export type Gateway = 'Khalti' | 'Esewa';
+export type PaymentStatus = 'Initiated' | 'Completed' | 'Failed' | 'RefundDue' | 'Refunded';
+export type RefundDue = {
+  id: string;
+  gateway: Gateway;
+  gatewayTransactionId: string;
+  amountPaisa: number;
+  paidAt: string;
+  venueName: string;
+  playerName: string;
+  playerEmail: string;
 };
 export type FreeSlot = Omit<Slot, 'available'>;
 export type HourToBlock = { courtId: string; startsAt: string };
@@ -185,6 +215,33 @@ export const holdSlot = (courtId: string, startsAt: string) =>
 
 export const cancelHold = (bookingId: string) =>
   request<void>(`/bookings/${encodeURIComponent(bookingId)}/cancel`, { method: 'POST' });
+
+export const askToPayAtFutsal = (bookingId: string, phone: string) =>
+  request<void>(`/bookings/${encodeURIComponent(bookingId)}/pay-at-futsal`, { method: 'POST', body: JSON.stringify({ phone }) });
+
+/** The gateways that are set up, and whether they only take test money. */
+export const getGateways = (signal?: AbortSignal) => request<{ gateways: Gateway[]; test: boolean }>('/payments/gateways', { signal });
+
+/** Answers with the page where the player pays. */
+export const startPayment = (bookingId: string, gateway: Gateway) =>
+  request<{ id: string; url: string }>(`/bookings/${encodeURIComponent(bookingId)}/payments`, {
+    method: 'POST',
+    body: JSON.stringify({ gateway, client }),
+  });
+
+/** Makes the server ask the gateway how the payment went. */
+export const checkPayment = (id: string, signal?: AbortSignal) =>
+  request<{ status: PaymentStatus }>(`/payments/${encodeURIComponent(id)}/check`, { method: 'POST', signal });
+
+export const getRequests = (signal?: AbortSignal) => request<BookingRequest[]>('/owner/requests', { signal });
+
+export const acceptBooking = (id: string) => request<void>(`/owner/bookings/${encodeURIComponent(id)}/accept`, { method: 'POST' });
+
+export const declineBooking = (id: string) => request<void>(`/owner/bookings/${encodeURIComponent(id)}/decline`, { method: 'POST' });
+
+export const getRefundsDue = (signal?: AbortSignal) => request<RefundDue[]>('/admin/refunds', { signal });
+
+export const markRefunded = (id: string) => request<void>(`/admin/refunds/${encodeURIComponent(id)}/done`, { method: 'POST' });
 
 export const getOwnedVenues = (signal?: AbortSignal) => request<OwnedVenue[]>('/owner/venues', { signal });
 

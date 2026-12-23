@@ -6,6 +6,7 @@ using Futsal.Api.Auth;
 using Futsal.Api.Bookings;
 using Futsal.Api.Data;
 using Futsal.Api.Owners;
+using Futsal.Api.Payments;
 using Futsal.Api.Photos;
 using Futsal.Api.Places;
 using Microsoft.AspNetCore.Authentication;
@@ -22,6 +23,12 @@ builder.Services.AddDbContext<AppDbContext>((services, o) => o
     .UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
     .UseSnakeCaseNamingConvention());
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<PaymentService>();
+builder.Services.AddHostedService<PaymentChecker>();
+builder.Services.AddHttpClient<KhaltiGateway>(http => http.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<EsewaGateway>(http => http.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddTransient<IPaymentGateway>(s => s.GetRequiredService<KhaltiGateway>());
+builder.Services.AddTransient<IPaymentGateway>(s => s.GetRequiredService<EsewaGateway>());
 builder.Services.AddSingleton<IPhotoStore, FolderPhotoStore>();
 builder.Services.AddMemoryCache(o => o.SizeLimit = 2000); // Remembered place searches.
 builder.Services.AddHttpClient<PlaceSearch>(http =>
@@ -51,6 +58,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(PlaceEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "nobody",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Every try asks the gateway. Coming back from one happens without a login, so that counts per address.
+    o.AddPolicy(PaymentEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy(PhotoEndpoints.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "nobody",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
@@ -77,6 +88,7 @@ app.MapOwnerEndpoints();
 app.MapAdminEndpoints();
 app.MapPlaceEndpoints();
 app.MapPhotoEndpoints();
+app.MapPaymentEndpoints();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

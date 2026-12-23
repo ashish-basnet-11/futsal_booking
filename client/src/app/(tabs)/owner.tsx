@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { BookingRequests } from '@/components/booking-requests';
 import { Cover } from '@/components/photos';
 import { RequireLogin } from '@/components/require-login';
 import { Txt } from '@/components/txt';
@@ -39,6 +40,7 @@ function OwnedVenues({ user }: { user: User }) {
 
   return (
     <>
+      <BookingRequests userId={user.id} />
       {venues.map((venue, i) => (
         <View key={venue.id} style={[styles.venue, wide && columns.row, wide && i > 0 && styles.another]}>
           <View style={[styles.venue, wide && columns.side]}>

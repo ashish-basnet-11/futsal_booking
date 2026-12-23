@@ -36,6 +36,7 @@ public class SessionAuthHandler(
                 new Claim(ClaimTypes.Name, user.Name),
                 new Claim(ClaimTypes.Email, user.Email),
                 new Claim(ClaimTypes.Role, user.Role.ToString()),
+                new Claim(ClaimTypes.MobilePhone, user.Phone ?? ""),
                 new Claim(AdminClaim, user.IsAdmin ? "true" : "false"),
             ], SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));

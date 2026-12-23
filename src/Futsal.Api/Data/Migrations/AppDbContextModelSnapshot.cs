@@ -50,6 +50,10 @@ namespace Futsal.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("note");
 
+                    b.Property<bool>("PayAtVenue")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pay_at_venue");
+
                     b.Property<Guid?>("PlayerId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_id");
@@ -145,6 +149,10 @@ namespace Futsal.Api.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("gateway");
 
+                    b.Property<string>("GatewayReference")
+                        .HasColumnType("text")
+                        .HasColumnName("gateway_reference");
+
                     b.Property<string>("GatewayTransactionId")
                         .HasColumnType("text")
                         .HasColumnName("gateway_transaction_id");
@@ -160,6 +168,9 @@ namespace Futsal.Api.Data.Migrations
 
                     b.HasIndex("BookingId")
                         .HasDatabaseName("ix_payments_booking_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_payments_status");
 
                     b.HasIndex("Gateway", "GatewayTransactionId")
                         .IsUnique()

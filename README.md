@@ -67,6 +67,30 @@ the address of any Photon server.
 The Android app shows the same futsals as a list for now. Its map needs a development build, because
 Expo Go doesn't include MapLibre. "Near me" works out distances on the device and never sends them to our API.
 
+## Test payments
+
+Development uses the test servers of both gateways, so no real money moves. One merchant account is used for
+every futsal for now.
+
+- **eSewa** works without setup, with eSewa's shared test merchant `EPAYTEST`.
+- **Khalti** needs your own test key. Create a test merchant at
+  [Khalti's test dashboard](https://develop-admin.khalti.com/#/join/merchant), copy its live secret key, and put
+  it in a `.env` file next to `compose.yaml`. Git ignores that file. Then restart.
+
+      KHALTI_SECRET_KEY=your_test_key
+
+Until its key is set, a gateway isn't offered to players.
+
+If their test servers can't be reached, practice payments let you try the whole flow without them. Our own
+page with "Pay" and "Cancel" takes their place. It proves nothing about the real gateways:
+
+    docker compose -f compose.yaml -f compose.practice.yaml up -d    # on
+    docker compose up -d --remove-orphans                            # off again
+
+In production, set `Payments__PublicUrl` to the API's own address, because gateways send players back to it.
+Also set `Payments__Khalti__Url` and `Payments__Khalti__SecretKey`, and for eSewa `Payments__Esewa__FormUrl`,
+`StatusUrl`, `ProductCode` and `SecretKey`.
+
 ## Endpoints
 
 | Method | Path | |
@@ -81,6 +105,11 @@ Expo Go doesn't include MapLibre. "Near me" works out distances on the device an
 | POST | `/bookings` | Hold a slot for 10 minutes: `{ "courtId": "...", "startsAt": "..." }` (login needed) |
 | GET | `/bookings/mine` | Your bookings (login needed) |
 | POST | `/bookings/{id}/cancel` | Give up a hold, so others can book the hour (login needed) |
+| POST | `/bookings/{id}/pay-at-futsal` | Ask to pay on arrival: `{ "phone": "..." }`. The owner has 2 hours to accept |
+| GET | `/payments/gateways` | Which gateways are set up |
+| POST | `/bookings/{id}/payments` | Start paying online: `{ "gateway": "Khalti", "client": "Web" }`. Answers with the page to open |
+| POST | `/payments/{id}/check` | Ask the gateway how a payment went |
+| GET | `/payments/{id}/return/web` or `/phone` | Where gateways send the player back to |
 | GET | `/places?q=royal futsal` | Look up a place in Nepal by name (login needed) |
 | GET, POST | `/owner/venues` | Your futsals, or list a new one |
 | PUT | `/owner/venues/{id}` | Change its name, address, map pin or hours |
@@ -93,11 +122,15 @@ Expo Go doesn't include MapLibre. "Near me" works out distances on the device an
 | GET | `/owner/venues/{id}/schedule?date=2026-01-31` | Who has booked that day, and which hours are free |
 | POST | `/owner/venues/{id}/blocks` | Take hours off sale, for phone bookings or a closed court |
 | DELETE | `/owner/blocks/{id}` | Put a blocked hour back on sale |
+| GET | `/owner/requests` | Players waiting for an answer about paying at the futsal |
+| POST | `/owner/bookings/{id}/accept` or `/decline` | Answer one, or call off an accepted one |
 | GET | `/admin/venues?status=Pending` | Futsals to review (admins only) |
 | GET | `/admin/venues/{id}` | One futsal with its owner, past decisions and look-alikes |
 | PUT | `/admin/venues/{id}/pin` | Place or move its map pin |
 | POST | `/admin/venues/{id}/review` | Approve, reject or suspend it |
 | DELETE | `/admin/photos/{id}` | Take down a photo |
+| GET | `/admin/refunds` | Payments that have to be sent back |
+| POST | `/admin/refunds/{id}/done` | Record that the money was sent back |
 
 Any account can list a futsal, which makes it an owner account. Owners only reach their own futsals:
 anyone else's answers "not found".
@@ -142,6 +175,18 @@ Admin rights are only given on the server, never in the app. Create an account f
    and the hours an owner blocked.
 2. Booking requests lock the court's row first, so simultaneous requests queue instead of deadlocking.
 3. Unpaid holds expire after 10 minutes. Expired holds are released when someone next books that slot.
+4. A player can have 3 unconfirmed hours at a time, so nobody can block a whole evening.
+
+## How payments are kept safe
+
+1. The amount comes from the booking on the server, never from the app.
+2. A booking is only confirmed after our server asks the gateway and it answers "paid", with the right amount.
+   What the browser brings back from the payment page is ignored.
+3. Every payment is settled once. The booking and payment are locked first, so asking again changes nothing.
+4. Every minute the server asks about unfinished payments, for players who paid and closed the page.
+5. Starting a payment keeps the hour for 10 more minutes, up to 30 in total.
+6. If the money arrives after that, the booking is still confirmed when the hour is free. Otherwise, or if someone
+   paid twice, it's listed for an admin to refund by hand in the gateway's dashboard.
 
 ## Changing the tables
 

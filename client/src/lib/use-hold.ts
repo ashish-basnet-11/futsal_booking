@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ApiError, holdSlot } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-/** Holds a slot and goes to My bookings. `onFailed` runs when the slot couldn't be held. */
+/** Holds a slot and goes on to paying for it. `onFailed` runs when the slot couldn't be held. */
 export function useHold(onFailed: () => void) {
   const router = useRouter();
   const { user } = useSession();
@@ -17,8 +17,9 @@ export function useHold(onFailed: () => void) {
     setHolding(true);
     setError(null);
     try {
-      await holdSlot(courtId, startsAt);
-      router.dismissTo('/bookings');
+      const { id } = await holdSlot(courtId, startsAt);
+      router.dismissTo('/bookings'); // Where "back" goes from paying.
+      router.push({ pathname: '/pay/[id]', params: { id } });
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return router.push('/login');

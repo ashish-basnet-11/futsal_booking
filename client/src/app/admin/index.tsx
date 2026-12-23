@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { RefundsDue } from '@/components/refunds-due';
 import { RequireAdmin } from '@/components/require-admin';
 import { Txt } from '@/components/txt';
 import { ErrorNote, Loading, Page } from '@/components/ui';
@@ -23,6 +24,7 @@ export default function ReviewListScreen() {
     <Page narrow={!wide}>
       <Txt variant="display">Review futsals</Txt>
       <RequireAdmin>
+        <RefundsDue />
         <ReviewList />
       </RequireAdmin>
     </Page>

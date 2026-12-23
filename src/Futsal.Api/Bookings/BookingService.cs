@@ -4,7 +4,7 @@ using Npgsql;
 
 namespace Futsal.Api.Bookings;
 
-public enum BookingError { CourtNotFound, InvalidSlot, SlotTaken }
+public enum BookingError { CourtNotFound, InvalidSlot, SlotTaken, TooManyHolds }
 
 public record BookingResult(Booking? Booking, BookingError? Error);
 
@@ -15,7 +15,11 @@ public record CourtDay(Guid CourtId, List<SlotView> Slots);
 public class BookingService(AppDbContext db, TimeProvider clock)
 {
     public static readonly TimeSpan HoldLength = TimeSpan.FromMinutes(10);
+    /// <summary>How long an owner has to accept a player who wants to pay at the futsal.</summary>
+    public static readonly TimeSpan RequestLength = TimeSpan.FromHours(2);
     public const int MaxDaysAhead = 30;
+    /// <summary>Stops one player from taking a whole evening without paying for it.</summary>
+    public const int MaxHolds = 3;
 
     public bool IsBookableDate(DateOnly date)
     {
@@ -94,6 +98,11 @@ public class BookingService(AppDbContext db, TimeProvider clock)
         now = clock.GetUtcNow();
         await ReleaseExpiredHoldsAsync(courtId, start, end, now, ct);
 
+        // One player's requests queue here, so together they can't pass the limit.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {playerId} FOR NO KEY UPDATE", ct);
+        if (await db.Bookings.CountAsync(b => b.PlayerId == playerId && b.Status == BookingStatus.Held && b.HoldExpiresAt > now, ct) >= MaxHolds)
+            return new(null, BookingError.TooManyHolds);
+
         var booking = new Booking
         {
             CourtId = courtId,
@@ -151,6 +160,40 @@ public class BookingService(AppDbContext db, TimeProvider clock)
         if (!await SaveUnlessTakenAsync(ct)) return BookingError.SlotTaken;
         await tx.CommitAsync(ct);
         return null;
+    }
+
+    /// <summary>Until the transaction ends, nobody else can change this booking or take hours on its court.</summary>
+    public async Task LockForPaymentAsync(Guid courtId, Guid bookingId, CancellationToken ct)
+    {
+        await LockCourtAsync(courtId, ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM bookings WHERE id = {bookingId} FOR UPDATE", ct);
+    }
+
+    /// <summary>
+    /// Confirms a booking whose payment arrived. False if the player can't have the hour any more, so the money
+    /// has to go back. Call LockForPaymentAsync first, and save afterwards.
+    /// </summary>
+    public async Task<bool> ConfirmPaidAsync(Booking booking, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (booking.EndsAt <= now) return false;
+        switch (booking.Status)
+        {
+            case BookingStatus.Held: // Even if its time is up: while it says Held, nobody else has taken the hour.
+            case BookingStatus.Confirmed when booking.PayAtVenue: // The owner accepted while the player was paying.
+                break;
+            case BookingStatus.Expired:
+                await ReleaseExpiredHoldsAsync(booking.CourtId, booking.StartsAt, booking.EndsAt, now, ct);
+                if (await db.Bookings.AnyAsync(b => b.CourtId == booking.CourtId && b.StartsAt < booking.EndsAt && b.EndsAt > booking.StartsAt
+                        && (b.Status == BookingStatus.Held || b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Blocked), ct))
+                    return false;
+                break;
+            default: // Cancelled, declined, or already paid for with another payment.
+                return false;
+        }
+        booking.Status = BookingStatus.Confirmed;
+        booking.PayAtVenue = false;
+        return true;
     }
 
     /// <summary>

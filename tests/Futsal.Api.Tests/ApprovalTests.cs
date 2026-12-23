@@ -138,7 +138,9 @@ public class ApprovalTests() : ApiTest(NepalTime.At(new DateOnly(2026, 1, 5), ne
         var (venueId, courtId) = await ListFutsal(owner);
         await Review(admin, venueId, "Approved", note: "Visited.");
 
-        var bookings = Enumerable.Range(7, 12).Select(hour => Book(player, courtId, hour)).ToList();
+        // Several players, because one can only keep three hours waiting.
+        var players = new[] { owner, player, admin, await LoggedIn("owner@example.com") };
+        var bookings = Enumerable.Range(7, 12).Select(hour => Book(players[hour % 4], courtId, hour)).ToList();
         var suspended = Review(admin, venueId, "Suspended", reason: "Checking something.");
         Assert.Equal(HttpStatusCode.NoContent, (await suspended).StatusCode);
         Assert.All(await Task.WhenAll(bookings), b => Assert.Contains(b.StatusCode, new[] { HttpStatusCode.Created, HttpStatusCode.NotFound }));

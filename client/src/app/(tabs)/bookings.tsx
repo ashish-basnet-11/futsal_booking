@@ -7,7 +7,7 @@ import { Status } from '@/components/status';
 import { Txt } from '@/components/txt';
 import { Button, ErrorNote, Loading, Page, TextButton } from '@/components/ui';
 import { cancelHold, getMyBookings, type Booking, type User } from '@/lib/api';
-import { dateParts, formatCountdown, formatRupees, formatTimeRange } from '@/lib/format';
+import { dateParts, formatCountdown, formatRupees, formatTime, formatTimeRange } from '@/lib/format';
 import { colors, useWide } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
@@ -73,7 +73,10 @@ function MyBookings({ user }: { user: User }) {
 }
 
 /** One line of the fixture list: the date, then the match. */
+const OVER: Record<string, string> = { Cancelled: 'Cancelled', Declined: 'Declined by the futsal', Expired: 'Hold ran out' };
+
 function BookingRow({ booking, busy, onCancel }: { booking: Booking; busy?: boolean; onCancel?: () => void }) {
+  const router = useRouter();
   const wide = useWide();
   const [asking, setAsking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -104,11 +107,15 @@ function BookingRow({ booking, busy, onCancel }: { booking: Booking; busy?: bool
       </View>
       <View style={[styles.status, wide && styles.statusWide]}>
         {holding ? (
-          <Status kind="held">Held for {formatCountdown(holdEnds - now)}</Status>
+          <Status kind="held">
+            {booking.payAtVenue ? `Waiting until ${formatTime(booking.holdExpiresAt!)}` : `Held for ${formatCountdown(holdEnds - now)}`}
+          </Status>
         ) : booking.status === 'Confirmed' ? (
-          <Status kind="confirmed">Confirmed</Status>
+          <Status kind="confirmed">{booking.payAtVenue ? 'Pay at the futsal' : 'Paid'}</Status>
         ) : (
-          <Status>{booking.status === 'Cancelled' ? 'Cancelled' : 'Hold ran out'}</Status>
+          <Status>
+            {booking.refundDue ? 'Refund on its way' : booking.payAtVenue && booking.status !== 'Declined' && booking.status !== 'Cancelled' ? 'No answer in time' : (OVER[booking.status] ?? OVER.Expired)}
+          </Status>
         )}
         {holding && onCancel && (
           <View style={styles.actions}>
@@ -118,7 +125,15 @@ function BookingRow({ booking, busy, onCancel }: { booking: Booking; busy?: bool
                 <TextButton label="Keep" hint={`Keep ${what}`} disabled={busy} onPress={() => setAsking(false)} />
               </>
             ) : (
-              <TextButton label="Cancel" hint={`Cancel ${what}`} disabled={busy} onPress={() => setAsking(true)} />
+              <>
+                <TextButton label="Cancel" hint={`Cancel ${what}`} disabled={busy} onPress={() => setAsking(true)} />
+                <TextButton
+                  label={booking.payAtVenue ? 'See details' : 'Finish booking'}
+                  hint={`${booking.payAtVenue ? 'See details of' : 'Finish booking'} ${what}`}
+                  disabled={busy}
+                  onPress={() => router.push({ pathname: '/pay/[id]', params: { id: booking.id } })}
+                />
+              </>
             )}
           </View>
         )}
@@ -147,7 +162,7 @@ const styles = StyleSheet.create({
   court: { flex: 1 },
   price: { width: 90, textAlign: 'right' },
   status: { alignItems: 'flex-end', marginLeft: 'auto' }, // Stays on the right on phones too narrow for one line.
-  statusWide: { width: 170 },
-  actions: { flexDirection: 'row', gap: 8, marginBottom: -10 },
+  statusWide: { width: 190 },
+  actions: { flexDirection: 'row', gap: 14, marginBottom: -10 },
   match: { flexGrow: 1, flexBasis: 140 },
 });

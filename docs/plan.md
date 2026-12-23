@@ -47,7 +47,13 @@ bookings by phone. A flat fee gives them no reason to keep bookings out of the a
   - [x] Players cancel a hold
   - [x] Owners add photos, and admins can remove them
   - [ ] Keep photos in online storage once the app is hosted
-- [ ] **4. Single payment** (after the design is finished)
+- [ ] **4. Single payment**
+  - [x] Pay at the futsal: the player asks, and the owner accepts or declines within 2 hours
+  - [x] At most 3 unconfirmed hours for each player
+  - [x] Khalti and eSewa in test mode, written from their documentation and tested with stand-ins
+  - [ ] Pay once with the real Khalti and eSewa test servers
+  - [ ] Each futsal connects its own merchant account
+  - [ ] Tell owners about new requests, for example by SMS or notification
 - [ ] **5. Split payment**
 - [ ] **6. Live lobby**
 - [ ] **7. "Need 2 more" players**
@@ -69,11 +75,12 @@ Each step works on its own, so there is always something to show.
 - **Done when:** nobody can book, or see bookings, as someone else.
 
 ### 4. Single payment
-- One person pays the full price. Start with one gateway in sandbox mode, on web first.
+- One person pays the full price, online or at the futsal. One test merchant is used for every futsal for now.
 - Each futsal has its own merchant account. Its secret keys stay on the server, encrypted, and are never
   sent to the app.
 - A futsal without a connected account can't take online payments.
 - The server confirms every payment with the gateway. It never trusts the success page alone.
+- Refunds are sent by hand for now. An admin sees a list of the payments that need one.
 - **Done when:** a paid hold becomes a confirmed booking, and the same payment confirmed twice
   counts only once.
 
@@ -99,8 +106,8 @@ These are the best parts to explain in an interview.
 |---|---|---|
 | Two people book one slot at once | Postgres exclusion constraint (done) | Concurrency |
 | Two people pay for the last place at once | Reserve the place before payment starts | Concurrency |
-| The gateway confirms one payment twice | Unique transaction ID, safe to repeat | Idempotency |
-| Time runs out while someone is paying | Check with the gateway, then confirm or refund | Partial failure |
+| The gateway confirms one payment twice | Unique transaction ID, safe to repeat (done) | Idempotency |
+| Time runs out while someone is paying | Check with the gateway, then confirm or refund (done) | Partial failure |
 | Tracking every rupee | Double-entry ledger, entries never edited | Financial correctness |
 | Updates on every phone | SignalR | Real-time systems |
 
@@ -147,7 +154,7 @@ The home screen works like a ride app: the map fills the screen, and a sheet ask
 - How much is the monthly fee? Ask owners before setting it.
 - How easily can a small futsal get a Khalti or eSewa merchant account, and what does it cost?
 - What happens when a futsal stops paying? Bookings already made should still count.
-- Which gateway comes first, Khalti or eSewa?
+- Do players who asked to pay at the futsal turn up? If not, limit those who often don't.
 - Can we refund through a futsal's own account, and do the sandboxes support it? In-app credit is harder when
   each futsal holds its own money.
 - How long does a team get to pay? The current 10-minute hold is probably too short for 10 people.

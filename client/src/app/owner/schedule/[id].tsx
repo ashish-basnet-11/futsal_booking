@@ -8,7 +8,7 @@ import { OwnerDay } from '@/components/owner-day';
 import { RequireLogin } from '@/components/require-login';
 import { Txt } from '@/components/txt';
 import { Button, ErrorNote, Field, Loading, Page, SecondaryButton, columns } from '@/components/ui';
-import { blockHours, getSchedule, openHour, type CourtSchedule, type FreeSlot, type User } from '@/lib/api';
+import { acceptBooking, blockHours, declineBooking, getSchedule, openHour, type CourtSchedule, type FreeSlot, type User } from '@/lib/api';
 import { formatDate, formatRupees, upcomingDates } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { colors, sticky, useWide } from '@/lib/theme';
@@ -159,6 +159,8 @@ function Schedule({ venueId, user }: { venueId: string; user: User }) {
                           isChosen={(slot) => picked.has(keyOf(court.id, slot))}
                           onToggle={(slot) => toggle(court.id, [slot], !picked.has(keyOf(court.id, slot)))}
                           onOpen={(booking) => change(() => openHour(booking.id))}
+                          onAccept={(booking) => change(() => acceptBooking(booking.id))}
+                          onDecline={(booking) => change(() => declineBooking(booking.id))}
                         />
                       )}
                     </View>

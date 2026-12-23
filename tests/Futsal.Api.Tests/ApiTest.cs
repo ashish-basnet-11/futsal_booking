@@ -30,6 +30,8 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
     /// <summary>For tests that replace a service, for example one that would use the internet.</summary>
     protected virtual void Configure(IServiceCollection services) { }
 
+    protected virtual Dictionary<string, string> Settings => [];
+
     public Task InitializeAsync()
     {
         var connection = $"Host=localhost;Port=5434;Database=futsal_test_{Guid.NewGuid():N};Username=futsal;Password=futsal_dev";
@@ -38,6 +40,8 @@ public abstract class ApiTest(DateTimeOffset now) : IAsyncLifetime
             host.UseEnvironment("Development");
             host.UseSetting("ConnectionStrings:Default", connection);
             host.UseSetting("Photos:Folder", PhotoFolder);
+            host.UseSetting("Payments:Khalti:SecretKey", ""); // Tests never use the key from your .env file.
+            foreach (var (name, value) in Settings) host.UseSetting(name, value);
             host.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock)));
             host.ConfigureServices(Configure);
         });

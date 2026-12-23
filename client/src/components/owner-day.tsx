@@ -18,6 +18,8 @@ export function OwnerDay(props: {
   disabled: boolean;
   onToggle: (slot: FreeSlot) => void;
   onOpen: (block: ScheduledBooking) => void;
+  onAccept: (booking: ScheduledBooking) => void;
+  onDecline: (booking: ScheduledBooking) => void;
 }) {
   const { bookings, freeSlots } = props.court;
   const hours = [
@@ -29,7 +31,17 @@ export function OwnerDay(props: {
     <View style={styles.day}>
       {hours.map(({ startsAt, booking, slot }, i) =>
         booking ? (
-          <TakenHour key={booking.id} booking={booking} disabled={props.disabled} onOpen={() => props.onOpen(booking)} />
+          booking.payAtVenue ? (
+            <PayingHere
+              key={booking.id}
+              booking={booking}
+              disabled={props.disabled}
+              onAccept={() => props.onAccept(booking)}
+              onDecline={() => props.onDecline(booking)}
+            />
+          ) : (
+            <TakenHour key={booking.id} booking={booking} disabled={props.disabled} onOpen={() => props.onOpen(booking)} />
+          )
         ) : (
           <FreeHour
             key={startsAt}
@@ -84,9 +96,9 @@ function TakenHour({ booking, disabled, onOpen }: { booking: ScheduledBooking; d
         {blocked && booking.note && !asking && <Txt variant="small" color={colors.muted}>Blocked</Txt>}
       </View>
       {booking.status === 'Confirmed' ? (
-        <Status kind="confirmed">Confirmed</Status>
+        <Status kind="confirmed">Paid online</Status>
       ) : booking.status === 'Held' ? (
-        <Status kind="held">Not paid yet</Status>
+        <Status kind="held">Paying now</Status>
       ) : asking ? (
         <>
           <TextButton label="Yes" hint={`Open ${time} for players`} disabled={disabled} onPress={onOpen} />
@@ -99,6 +111,46 @@ function TakenHour({ booking, disabled, onOpen }: { booking: ScheduledBooking; d
   );
 }
 
+/** A player who pays at the futsal: waiting for an answer, or accepted. */
+function PayingHere(props: { booking: ScheduledBooking; disabled: boolean; onAccept: () => void; onDecline: () => void }) {
+  const { booking, disabled } = props;
+  const [asking, setAsking] = useState(false);
+  const [opened] = useState(() => Date.now());
+  const accepted = booking.status === 'Confirmed';
+  const over = Date.parse(booking.endsAt) <= opened;
+  const who = `${booking.playerName} at ${formatTime(booking.startsAt)}`;
+  return (
+    <View style={[styles.hour, styles.taken, styles.tall]}>
+      <Txt variant="figure" style={styles.time}>{formatTime(booking.startsAt)}</Txt>
+      <View style={styles.who}>
+        <View style={styles.heading}>
+          <Txt variant="strong" style={styles.who}>{booking.playerName}</Txt>
+          <Status kind={accepted ? 'confirmed' : 'held'}>{accepted ? 'Accepted' : 'Waiting for you'}</Status>
+        </View>
+        <Txt variant="small" color={colors.muted}>{booking.playerPhone}</Txt>
+        <Txt variant="small" color={colors.muted}>{formatRupees(booking.pricePaisa)} at the futsal</Txt>
+        {!over && (
+          <View style={styles.answers}>
+            {!accepted ? (
+              <>
+                <TextButton label="Accept" hint={`Accept ${who}`} disabled={disabled} onPress={props.onAccept} />
+                <TextButton label="Decline" hint={`Decline ${who}`} disabled={disabled} onPress={props.onDecline} />
+              </>
+            ) : asking ? (
+              <>
+                <TextButton label="Cancel it" hint={`Yes, cancel ${who}`} disabled={disabled} onPress={props.onDecline} />
+                <TextButton label="Keep" hint={`Keep ${who}`} disabled={disabled} onPress={() => setAsking(false)} />
+              </>
+            ) : (
+              <TextButton label="Cancel" hint={`Cancel ${who}`} disabled={disabled} onPress={() => setAsking(true)} />
+            )}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   day: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   hour: { minHeight: 52, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -107,4 +159,7 @@ const styles = StyleSheet.create({
   time: { width: 72 },
   who: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
+  tall: { alignItems: 'flex-start', paddingTop: 10 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  answers: { flexDirection: 'row', gap: 16 },
 });

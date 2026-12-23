@@ -89,6 +89,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(p => p.Booking).WithMany().OnDelete(DeleteBehavior.Restrict);
             // The same gateway transaction can never be recorded twice.
             e.HasIndex(p => new { p.Gateway, p.GatewayTransactionId }).IsUnique();
+            e.HasIndex(p => p.Status);
             e.ToTable(t => t.HasCheckConstraint("ck_payments_amount", "amount_paisa > 0"));
         });
     }

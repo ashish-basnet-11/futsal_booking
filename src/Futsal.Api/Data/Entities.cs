@@ -5,9 +5,10 @@ public enum UserRole { Player, Owner }
 /// <summary>Only approved venues can be seen and booked. Suspended ones keep the bookings they already have.</summary>
 public enum VenueStatus { Pending, Approved, Rejected, Suspended }
 /// <summary>Blocked hours were taken by the owner, for a phone booking or because the court is closed.</summary>
-public enum BookingStatus { Held, Confirmed, Cancelled, Expired, Blocked }
+public enum BookingStatus { Held, Confirmed, Cancelled, Expired, Blocked, Declined }
 public enum PaymentGateway { Khalti, Esewa }
-public enum PaymentStatus { Initiated, Completed, Failed, Refunded }
+/// <summary>RefundDue means the money arrived, but the hour couldn't be kept for the player.</summary>
+public enum PaymentStatus { Initiated, Completed, Failed, RefundDue, Refunded }
 
 public class User
 {
@@ -135,6 +136,9 @@ public class Booking
     public BookingStatus Status { get; set; }
     public DateTimeOffset? HoldExpiresAt { get; set; }
 
+    // While held, the player asked for this and the owner has to accept. Once confirmed, they pay when they arrive.
+    public bool PayAtVenue { get; set; }
+
     // Copied at booking time, so later price changes don't affect existing bookings.
     public int PricePaisa { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -148,6 +152,7 @@ public class Payment
     public PaymentGateway Gateway { get; set; }
     public PaymentStatus Status { get; set; }
     public int AmountPaisa { get; set; }
-    public string? GatewayTransactionId { get; set; }
+    public string? GatewayReference { get; set; } // The gateway's name for it before it's paid. Only Khalti has one.
+    public string? GatewayTransactionId { get; set; } // Only once it's paid.
     public DateTimeOffset CreatedAt { get; set; }
 }

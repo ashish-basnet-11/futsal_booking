@@ -136,7 +136,10 @@ public static class OwnerEndpoints
                 .Where(b => b.Court.VenueId == id && b.StartsAt >= from && b.StartsAt < to)
                 .Where(b => b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.Blocked || (b.Status == BookingStatus.Held && b.HoldExpiresAt > now))
                 .OrderBy(b => b.StartsAt)
-                .Select(b => new { b.Id, b.CourtId, b.StartsAt, b.EndsAt, b.Status, b.PricePaisa, b.Note, PlayerName = b.Player != null ? b.Player.Name : null })
+                .Select(b => new
+                {
+                    b.Id, b.CourtId, b.StartsAt, b.EndsAt, b.Status, b.PricePaisa, b.Note, b.PayAtVenue,
+                    PlayerName = b.Player != null ? b.Player.Name : null, PlayerPhone = b.PayAtVenue ? b.Player!.Phone : null })
                 .ToListAsync(ct);
 
             return Results.Ok(courts.Select(c => new
@@ -145,12 +148,50 @@ public static class OwnerEndpoints
                 Bookings = bookings.Where(b => b.CourtId == c.Id).Select(b => new
                 {
                     b.Id, StartsAt = NepalTime.ToLocal(b.StartsAt), EndsAt = NepalTime.ToLocal(b.EndsAt),
-                    b.Status, b.PricePaisa, b.PlayerName, b.Note,
+                    b.Status, b.PricePaisa, b.PlayerName, b.PlayerPhone, b.PayAtVenue, b.Note,
                 }),
                 // The hours that can still be blocked.
                 FreeSlots = !service.IsBookableDate(date) ? [] : SlotPlanner.SlotsFor(c, date)
                     .Where(s => s.EndsAt > now && !bookings.Any(b => b.CourtId == c.Id && b.StartsAt < s.EndsAt && b.EndsAt > s.StartsAt)),
             }));
+        });
+
+        // Players who want to pay at the futsal, soonest deadline first.
+        owner.MapGet("/requests", async (ClaimsPrincipal me, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var userId = me.UserId();
+            var now = clock.GetUtcNow();
+            return (await db.Bookings
+                .Where(b => b.Court.Venue.OwnerId == userId && b.Status == BookingStatus.Held && b.PayAtVenue && b.HoldExpiresAt > now)
+                .OrderBy(b => b.HoldExpiresAt).Select(b => new
+                {
+                    b.Id, VenueName = b.Court.Venue.Name, CourtName = b.Court.Name, b.StartsAt, b.EndsAt, b.PricePaisa, b.HoldExpiresAt,
+                    PlayerName = b.Player!.Name, PlayerPhone = b.Player.Phone,
+                }).ToListAsync(ct)).Select(b => new
+                {
+                    b.Id, b.VenueName, b.CourtName, StartsAt = NepalTime.ToLocal(b.StartsAt), EndsAt = NepalTime.ToLocal(b.EndsAt), b.PricePaisa,
+                    AnswerBy = NepalTime.ToLocal(b.HoldExpiresAt!.Value), b.PlayerName, b.PlayerPhone,
+                });
+        });
+
+        owner.MapPost("/bookings/{id:guid}/accept", async (Guid id, ClaimsPrincipal me, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var userId = me.UserId();
+            var now = clock.GetUtcNow();
+            return await db.Bookings
+                .Where(b => b.Id == id && b.Court.Venue.OwnerId == userId && b.Status == BookingStatus.Held && b.PayAtVenue && b.HoldExpiresAt > now)
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Confirmed), ct) == 1 ? Results.NoContent() : RequestGone();
+        });
+
+        // Also for a player who calls to say they aren't coming. Bookings paid online can't be undone here, because money has to go back.
+        owner.MapPost("/bookings/{id:guid}/decline", async (Guid id, ClaimsPrincipal me, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var userId = me.UserId();
+            var now = clock.GetUtcNow();
+            return await db.Bookings
+                .Where(b => b.Id == id && b.Court.Venue.OwnerId == userId && b.PayAtVenue && b.EndsAt > now
+                    && (b.Status == BookingStatus.Confirmed || (b.Status == BookingStatus.Held && b.HoldExpiresAt > now)))
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Declined), ct) == 1 ? Results.NoContent() : RequestGone();
         });
 
         owner.MapPost("/venues/{id:guid}/blocks", async (
@@ -234,5 +275,7 @@ public static class OwnerEndpoints
     private static IResult Invalid(string message) => Results.Problem(message, statusCode: 400);
     private static IResult Changed() =>
         Results.Problem("This futsal was changed or reviewed while you had it open. Go back, open it again, then make your change.", statusCode: 409);
+    private static IResult RequestGone() =>
+        Results.Problem("This changed in the meantime. The player cancelled or paid online, or the time to answer ran out.", statusCode: 409);
     private static IResult VenueNotFound() => Results.Problem("Futsal not found.", statusCode: 404);
 }
