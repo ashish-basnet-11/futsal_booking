@@ -1,0 +1,24 @@
+# Practice payments, for when the test servers of eSewa and Khalti can't be reached:
+#   docker compose -f compose.yaml -f compose.practice.yaml up -d
+# Without this file, the app uses the real test servers again.
+services:
+  practice-gateways:
+    image: node:24-slim
+    init: true
+    user: node
+    command: node /practice/server.mjs
+    environment:
+      PUBLIC_URL: http://localhost:5090
+    ports:
+      - "127.0.0.1:5090:5090"
+    volumes:
+      - ./tools/practice-gateways:/practice:ro
+
+  api:
+    environment:
+      Payments__Khalti__Url: http://practice-gateways:5090/khalti/
+      Payments__Khalti__SecretKey: practice
+      Payments__Esewa__FormUrl: http://localhost:5090/esewa/form
+      Payments__Esewa__StatusUrl: http://practice-gateways:5090/esewa/status
+    depends_on:
+      - practice-gateways
