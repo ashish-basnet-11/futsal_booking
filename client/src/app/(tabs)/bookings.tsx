@@ -5,8 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { RequireLogin } from '@/components/require-login';
 import { Status } from '@/components/status';
 import { Txt } from '@/components/txt';
-import { Button, ErrorNote, Loading, Page } from '@/components/ui';
-import { getMyBookings, type Booking, type User } from '@/lib/api';
+import { Button, ErrorNote, Loading, Page, TextButton } from '@/components/ui';
+import { cancelHold, getMyBookings, type Booking, type User } from '@/lib/api';
 import { dateParts, formatCountdown, formatRupees, formatTimeRange } from '@/lib/format';
 import { colors, useWide } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
@@ -24,6 +24,8 @@ export default function BookingsScreen() {
 
 function MyBookings({ user }: { user: User }) {
   const router = useRouter();
+  const [cancelling, setCancelling] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const { data, error, reload } = useLoad(`bookings|${user.id}`, async (signal) => {
     const bookings = await getMyBookings(signal);
     const isUpcoming = (b: Booking) =>
@@ -34,12 +36,26 @@ function MyBookings({ user }: { user: User }) {
     };
   });
 
+  async function cancel(booking: Booking) {
+    setCancelling(true);
+    setProblem(null);
+    try {
+      await cancelHold(booking.id);
+    } catch (e) {
+      setProblem((e as Error).message);
+    } finally {
+      setCancelling(false);
+      reload(); // Also after a failure, because the hold may have run out.
+    }
+  }
+
   if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!data) return <Loading />;
   return (
     <>
+      {problem && <ErrorNote message={problem} />}
       {data.upcoming.length > 0 ? (
-        <View>{data.upcoming.map((b) => <BookingRow key={b.id} booking={b} />)}</View>
+        <View>{data.upcoming.map((b) => <BookingRow key={b.id} booking={b} busy={cancelling} onCancel={() => cancel(b)} />)}</View>
       ) : (
         <View style={styles.empty}>
           <Txt>Nothing coming up. Pick a day and see which courts are free.</Txt>
@@ -57,13 +73,15 @@ function MyBookings({ user }: { user: User }) {
 }
 
 /** One line of the fixture list: the date, then the match. */
-function BookingRow({ booking }: { booking: Booking }) {
+function BookingRow({ booking, busy, onCancel }: { booking: Booking; busy?: boolean; onCancel?: () => void }) {
   const wide = useWide();
+  const [asking, setAsking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const holdEnds = booking.status === 'Held' && booking.holdExpiresAt ? Date.parse(booking.holdExpiresAt) : null;
   const holding = holdEnds !== null && holdEnds > now;
   const active = holding || booking.status === 'Confirmed';
   const { weekday, day, month } = dateParts(booking.startsAt);
+  const what = `${formatTimeRange(booking.startsAt, booking.endsAt)} at ${booking.venueName}`;
   const color = active ? colors.ink : colors.muted;
 
   useEffect(() => {
@@ -84,13 +102,25 @@ function BookingRow({ booking }: { booking: Booking }) {
         <Txt color={color} style={wide && styles.court}>{booking.courtName}, {booking.venueName}</Txt>
         <Txt color={wide ? color : colors.muted} style={wide && styles.price}>{formatRupees(booking.pricePaisa)}</Txt>
       </View>
-      <View style={wide && styles.status}>
+      <View style={[styles.status, wide && styles.statusWide]}>
         {holding ? (
           <Status kind="held">Held for {formatCountdown(holdEnds - now)}</Status>
         ) : booking.status === 'Confirmed' ? (
           <Status kind="confirmed">Confirmed</Status>
         ) : (
           <Status>{booking.status === 'Cancelled' ? 'Cancelled' : 'Hold ran out'}</Status>
+        )}
+        {holding && onCancel && (
+          <View style={styles.actions}>
+            {asking ? (
+              <>
+                <TextButton label="Cancel it" hint={`Yes, cancel ${what}`} disabled={busy} onPress={onCancel} />
+                <TextButton label="Keep" hint={`Keep ${what}`} disabled={busy} onPress={() => setAsking(false)} />
+              </>
+            ) : (
+              <TextButton label="Cancel" hint={`Cancel ${what}`} disabled={busy} onPress={() => setAsking(true)} />
+            )}
+          </View>
         )}
       </View>
     </View>
@@ -116,6 +146,8 @@ const styles = StyleSheet.create({
   time: { width: 170 },
   court: { flex: 1 },
   price: { width: 90, textAlign: 'right' },
-  status: { width: 150, alignItems: 'flex-end' },
+  status: { alignItems: 'flex-end', marginLeft: 'auto' }, // Stays on the right on phones too narrow for one line.
+  statusWide: { width: 170 },
+  actions: { flexDirection: 'row', gap: 8, marginBottom: -10 },
   match: { flexGrow: 1, flexBasis: 140 },
 });

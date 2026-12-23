@@ -69,6 +69,29 @@ public static class BookingEndpoints
                 .Where(b => b.PlayerId == userId).OrderByDescending(b => b.StartsAt).ToListAsync(ct);
             return mine.Select(b => BookingView.From(b, clock.GetUtcNow()));
         }).RequireAuthorization();
+
+        // Only for holds. Giving up a paid booking means a refund, so it needs its own rules.
+        app.MapPost("/bookings/{id:guid}/cancel", async (
+            Guid id, ClaimsPrincipal me, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var userId = me.UserId();
+            var now = clock.GetUtcNow();
+            // One statement that checks and changes together, so a hold that was just paid for can't be cancelled.
+            var cancelled = await db.Bookings
+                .Where(b => b.Id == id && b.PlayerId == userId && b.Status == BookingStatus.Held && b.HoldExpiresAt > now)
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Cancelled), ct);
+            if (cancelled == 1) return Results.NoContent();
+
+            var status = await db.Bookings.Where(b => b.Id == id && b.PlayerId == userId)
+                .Select(b => (BookingStatus?)b.Status).FirstOrDefaultAsync(ct);
+            return status switch
+            {
+                null => Results.Problem("Booking not found.", statusCode: 404),
+                BookingStatus.Cancelled => Results.NoContent(), // Pressed twice.
+                BookingStatus.Confirmed => Results.Problem("This booking is confirmed, so it can't be cancelled here.", statusCode: 409),
+                _ => Results.Problem("This hold already ran out, so there's nothing to cancel.", statusCode: 409),
+            };
+        }).RequireAuthorization();
     }
 
     private static IResult DateOutOfRange() =>

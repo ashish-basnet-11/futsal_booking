@@ -90,6 +90,44 @@ public class BookingTests() : ApiTest(NepalTime.At(Monday, new TimeOnly(10, 0)))
     }
 
     [Fact]
+    public async Task Cancelling_a_hold_frees_the_hour_straight_away()
+    {
+        var a = await LoggedIn(PlayerA);
+        var b = await LoggedIn(PlayerB);
+        var id = await IdOf(await Book(a, Tuesday, 18));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Cancel(Http, id)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Cancel(b, id)).StatusCode); // someone else's
+        Assert.False(await IsAvailable(Tuesday, 18));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Cancel(a, id)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Cancel(a, id)).StatusCode); // pressed twice
+        Assert.True(await IsAvailable(Tuesday, 18));
+        var mine = await a.GetFromJsonAsync<JsonElement>("/bookings/mine");
+        Assert.Equal("Cancelled", mine[0].GetProperty("status").GetString());
+
+        // Cancelling the old hold again must not touch the new one.
+        Assert.Equal(HttpStatusCode.Created, (await Book(b, Tuesday, 18)).StatusCode);
+        await Cancel(a, id);
+        Assert.False(await IsAvailable(Tuesday, 18));
+    }
+
+    [Fact]
+    public async Task Only_a_running_hold_can_be_cancelled()
+    {
+        var a = await LoggedIn(PlayerA);
+        var paid = await IdOf(await Book(a, Tuesday, 18));
+        await WithDb(db => db.Bookings.ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Confirmed)));
+        Assert.Equal(HttpStatusCode.Conflict, (await Cancel(a, paid)).StatusCode);
+        Assert.False(await IsAvailable(Tuesday, 18));
+
+        var late = await IdOf(await Book(a, Tuesday, 19));
+        Clock.Now += BookingService.HoldLength;
+        Assert.Equal(HttpStatusCode.Conflict, (await Cancel(a, late)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Cancel(a, Guid.NewGuid())).StatusCode);
+    }
+
+    [Fact]
     public async Task Slots_use_nepal_time_and_the_right_prices()
     {
         var tuesday = await Slots(Tuesday);
@@ -150,6 +188,11 @@ public class BookingTests() : ApiTest(NepalTime.At(Monday, new TimeOnly(10, 0)))
 
     private static Task<HttpResponseMessage> Book(HttpClient player, DateOnly date, int hour, Guid? court = null, int minute = 0) =>
         player.PostAsJsonAsync("/bookings", new CreateBookingRequest(court ?? DevSeed.CourtAId, At(date, hour, minute)));
+
+    private static Task<HttpResponseMessage> Cancel(HttpClient player, Guid id) => player.PostAsync($"/bookings/{id}/cancel", null);
+
+    private static async Task<Guid> IdOf(HttpResponseMessage booked) =>
+        (await booked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
     private async Task<List<JsonElement>> Slots(DateOnly date) =>
         (await Http.GetFromJsonAsync<List<JsonElement>>($"/courts/{DevSeed.CourtAId}/slots?date={date:yyyy-MM-dd}"))!;

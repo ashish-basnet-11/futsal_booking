@@ -180,6 +180,9 @@ export const getMyBookings = (signal?: AbortSignal) => request<Booking[]>('/book
 export const holdSlot = (courtId: string, startsAt: string) =>
   request<Booking>('/bookings', { method: 'POST', body: JSON.stringify({ courtId, startsAt }) });
 
+export const cancelHold = (bookingId: string) =>
+  request<void>(`/bookings/${encodeURIComponent(bookingId)}/cancel`, { method: 'POST' });
+
 export const getOwnedVenues = (signal?: AbortSignal) => request<OwnedVenue[]>('/owner/venues', { signal });
 
 export const addVenue = (venue: VenueDetails) =>

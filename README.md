@@ -80,6 +80,7 @@ Expo Go doesn't include MapLibre. "Near me" works out distances on the device an
 | GET | `/auth/me` | Who is logged in |
 | POST | `/bookings` | Hold a slot for 10 minutes: `{ "courtId": "...", "startsAt": "..." }` (login needed) |
 | GET | `/bookings/mine` | Your bookings (login needed) |
+| POST | `/bookings/{id}/cancel` | Give up a hold, so others can book the hour (login needed) |
 | GET | `/places?q=royal futsal` | Look up a place in Nepal by name (login needed) |
 | GET, POST | `/owner/venues` | Your futsals, or list a new one |
 | PUT | `/owner/venues/{id}` | Change its name, address, map pin or hours |

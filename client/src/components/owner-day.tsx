@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Status } from '@/components/status';
 import { Txt } from '@/components/txt';
+import { TextButton } from '@/components/ui';
 import type { CourtSchedule, FreeSlot, ScheduledBooking } from '@/lib/api';
 import { formatRupees, formatTime } from '@/lib/format';
 import { colors } from '@/lib/theme';
@@ -98,19 +99,6 @@ function TakenHour({ booking, disabled, onOpen }: { booking: ScheduledBooking; d
   );
 }
 
-function TextButton(props: { label: string; hint: string; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.hint}
-      disabled={props.disabled}
-      onPress={props.onPress}
-      style={({ pressed }) => [styles.textButton, (pressed || props.disabled) && styles.pressed]}>
-      <Txt variant="strong" color={colors.turf}>{props.label}</Txt>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   day: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   hour: { minHeight: 52, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -118,6 +106,5 @@ const styles = StyleSheet.create({
   blocked: { backgroundColor: colors.worn },
   time: { width: 72 },
   who: { flex: 1, minWidth: 0 },
-  textButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
 });

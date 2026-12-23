@@ -32,7 +32,7 @@ This app lets the whole team pay their own share before the booking is confirmed
   - [ ] Paste a Google Maps link instead, if owners ask for it
   - [x] Owners block hours for phone and walk-in bookings
   - [ ] Block the same hour every week, for regular teams
-  - [ ] Players cancel a hold
+  - [x] Players cancel a hold
 - [ ] **4. Single payment** (after the design is finished)
 - [ ] **5. Split payment**
 - [ ] **6. Live lobby**

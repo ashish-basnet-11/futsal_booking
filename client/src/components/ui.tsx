@@ -39,6 +39,20 @@ function BaseButton({ label, onPress, busy, secondary }: ButtonProps & { seconda
   );
 }
 
+/** A quiet action inside a row. `hint` says what it does for people who can't see the row. */
+export function TextButton(props: { label: string; hint: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.hint}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.textButton, (pressed || props.disabled) && styles.dimmed]}>
+      <Txt variant="strong" color={colors.turf}>{props.label}</Txt>
+    </Pressable>
+  );
+}
+
 export function Field({ label, ...input }: { label: string } & ComponentProps<typeof TextInput>) {
   const [focused, setFocused] = useState(false);
   return (
@@ -88,6 +102,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   dimmed: { opacity: 0.6 },
+  textButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   field: { gap: 6 },
   input: {
     minHeight: 50,
